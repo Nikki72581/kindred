@@ -364,43 +364,48 @@
   const stage = $('stage');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let dims = null;
+  // Cards keep real playing-card proportions (about 1.32 tall to 1 wide) on a
+  // grid at least five cards wide, so a level with fewer columns doesn't get
+  // stretched cards. If the board is too tall, every card shrinks together.
+  const ASPECT = 1.32;
   function layout() {
     const s = state.s;
     if (!s) return;
     const W = stage.clientWidth, H = stage.clientHeight;
     const nc = s.cols.length, ns = s.slots.length;
-    const gap = H < 600 ? 10 : 14;
-    const cw = (W - 9 * (nc - 1)) / nc;
-    let ch = clamp(cw * 1.02, 64, 116);
-    const deckW = clamp(cw * 0.8, 62, 86);
-    const slotH = clamp(H * 0.27, 128, 214);
-    let dOff = clamp(ch * 0.17, 10, 18), uOff = clamp(ch * 0.3, 26, 32);
-    const colsH = H - ch - slotH - 2 * gap;
-    // Leave room for a column to grow by a couple of words.
-    const need = Math.max(...s.cols.map((c, i) => s.down[i] * dOff + Math.max(0, c.length - s.down[i] - 1 + 2) * uOff + ch));
-    if (need > colsH) {
-      const k = clamp((colsH - ch) / (need - ch), 0.4, 1);
-      dOff = Math.max(5, dOff * k); uOff = Math.max(20, uOff * k);
-      const again = Math.max(...s.cols.map((c, i) => s.down[i] * dOff + Math.max(0, c.length - s.down[i] + 1) * uOff + ch));
-      if (again > colsH) ch = Math.max(58, ch - (again - colsH));
-    }
+    const units = Math.max(5, nc, ns);
+    const g = W < 400 ? 6 : 8;
+    const gap = H < 600 ? 12 : 16;
+    let cw = Math.min(104, (W - g * (units - 1)) / units);
+    // Tallest column: face-down cards, then face-up ones, plus room to grow by two.
+    let maxD = 0, maxU = 0;
+    s.cols.forEach((c, i) => { maxD = Math.max(maxD, s.down[i]); maxU = Math.max(maxU, c.length - s.down[i]); });
+    const D = 0.2, U = 0.24;
+    const fitCh = (H - 2 * gap) / (2 + 1 + D * maxD + U * (Math.max(1, maxU) - 1 + 2));
+    let ch = Math.min(cw * ASPECT, fitCh);
+    ch = Math.max(ch, 70);
+    cw = ch / ASPECT;
+    const dOff = Math.max(9, ch * D), uOff = Math.max(22, ch * U);
     dims = { cw, ch, dOff, uOff };
     const st = stage.style;
     st.setProperty('--gap', gap + 'px');
+    st.setProperty('--cg', g + 'px');
+    st.setProperty('--cw', cw + 'px');
     st.setProperty('--ch', ch + 'px');
-    st.setProperty('--deckW', deckW + 'px');
-    st.setProperty('--slotH', slotH + 'px');
     st.setProperty('--uOff', uOff + 'px');
     st.setProperty('--dOff', dOff + 'px');
-    st.setProperty('--nc', nc);
-    st.setProperty('--ns', ns);
-    st.setProperty('--bfs', clamp(cw / 10, 8.5, 10.5) + 'px');
+    st.setProperty('--bfs', clamp(cw / 9, 7.5, 10.5) + 'px');
+    st.setProperty('--bls', (cw < 76 ? 0.06 : 0.12) + 'em');
   }
+  // Big enough to read, small enough that the longest word on the card fits
+  // on one line (multi-word names can wrap at their spaces).
   function fontFor(text) {
-    const base = clamp(dims.cw / 6.1, 11, 17);
-    const n = text.length;
-    return base * (n <= 5 ? 1 : n <= 7 ? 0.92 : n <= 9 ? 0.8 : 0.7);
+    const base = clamp(dims.cw / 5, 11, 18);
+    const longest = Math.max(...text.split(' ').map((w) => w.length));
+    const fits = (dims.cw - 10) / (longest * 0.8);
+    return Math.max(8.5, Math.min(base, fits));
   }
+
 
   // ---------- Drawing ----------
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -451,14 +456,12 @@
     // Waste: the top card, with the one under it peeking out
     const w = s.waste;
     let wh = '';
-    if (w.length > 1) wh += cardHtml(w[w.length - 2], { style: 'right:14px;filter:brightness(0.97)' });
-    if (w.length) wh += cardHtml(w[w.length - 1], { top: true, style: w.length > 1 ? 'left:14px' : '' });
+    if (w.length > 1) wh += cardHtml(w[w.length - 2], { style: 'width:var(--cw);right:auto;filter:brightness(0.97)' });
+    if (w.length) wh += cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);right:auto;left:${w.length > 1 ? 16 : 0}px` });
     $('waste').innerHTML = wh;
 
     // Slots
     const now = performance.now();
-    const slotH = parseFloat(stage.style.getPropertyValue('--slotH')) || 190;
-    const fit = Math.max(1, Math.floor((slotH - 40 - 26 - 8) / 26));
     $('slots').innerHTML = s.slots.map((slot, i) => {
       const seal = state.sealing[i];
       if (seal && now < seal.until) {
@@ -468,20 +471,18 @@
       const canTake = state.sel && !K.placeError(L, s, state.sel.ids, { t: 'slot', i }) && card(state.sel.ids[0]).kind === 'cat';
       const hinted = state.hint && state.hint.slot === i;
       if (slot.cat === -1) {
-        return `<button class="slot empty${canTake ? ' target' : ''}${hinted ? ' hinted' : ''}" data-slot="${i}" aria-label="Empty slot"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg><p>PLACE A<br>CATEGORY</p></button>`;
+        return `<button class="slot empty${canTake ? ' target' : ''}${hinted ? ' hinted' : ''}" data-slot="${i}" aria-label="Empty slot. Put a category card here."><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg><p>CATEGORY</p></button>`;
       }
       const cat = L.cats[slot.cat];
       const hidden = cat.mystery && slot.words.length < K.MYSTERY_AT;
-      const words = slot.words.map((id) => card(id).text);
-      let items = words;
-      let more = '';
-      if (words.length > fit) { items = words.slice(words.length - (fit - 1)); more = `<span class="more">+ ${words.length - items.length} more</span>`; }
-      const list = more + items.map((t) => `<span>${esc(t)}</span>`).join('');
+      const n = slot.words.length, need = L.need[slot.cat];
+      const last = n ? card(slot.words[n - 1]).text : '';
       const cls = ['slot'];
-      if (cat.mystery && hidden) cls.push('mystery');
+      if (hidden) cls.push('mystery');
       if (hinted) cls.push('hinted');
       if (state.revealSlot === i) cls.push('reveal');
-      return `<button class="${cls.join(' ')}" data-slot="${i}" style="--c:${cat.color.bg};--ci:${cat.color.ink}" aria-label="${esc(hidden ? 'Mystery pile' : cat.name)}, ${words.length} of ${L.need[slot.cat]}"><span class="band">${esc(hidden ? '? ? ?' : cat.name)}</span><span class="list">${list}</span><span class="n">${words.length} / ${L.need[slot.cat]}</span></button>`;
+      const depth = Math.min(3, n);
+      return `<button class="${cls.join(' ')}" data-slot="${i}" style="--c:${cat.color.bg};--ci:${cat.color.ink};--depth:${depth}" aria-label="${esc(hidden ? 'Mystery pile' : cat.name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}"><span class="n">${n}/${need}</span><span class="band">${esc(hidden ? '? ? ?' : cat.name)}</span><span class="last" style="--fs:${fontFor(last || 'x').toFixed(1)}px">${esc(last)}</span></button>`;
     }).join('');
 
     // Columns

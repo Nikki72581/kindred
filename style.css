@@ -284,12 +284,12 @@ a.game-link:active { transform: scale(0.98); }
 }
 
 /* ================= Kindred board ================= */
-/* Sizes come from game.js (layout): --ch card height, --deckW deck width,
-   --slotH slot height, --dOff / --uOff how far covered cards peek out. */
+/* Sizes come from game.js (layout): --cw / --ch card width and height,
+   --cg gap between cards, --dOff / --uOff how far covered cards peek out. */
 .stage { display: flex; flex-direction: column; gap: var(--gap, 14px); margin-top: 14px; }
-.deckrow { display: flex; align-items: flex-end; gap: 12px; height: var(--ch, 110px); flex: none; }
+.deckrow { display: flex; align-items: flex-end; gap: var(--cg, 9px); height: var(--ch, 106px); flex: none; }
 .pile {
-  position: relative; flex: none; width: var(--deckW, 80px); height: var(--ch, 110px);
+  position: relative; flex: none; width: var(--cw, 80px); height: var(--ch, 106px);
   border-radius: 10px; padding: 0; cursor: pointer; font: inherit; color: var(--back-art);
   border: 1.5px solid var(--back-line);
   background: repeating-linear-gradient(135deg, var(--back-a) 0 6px, var(--back-b) 6px 12px);
@@ -305,7 +305,7 @@ a.game-link:active { transform: scale(0.98); }
 .pile.empty { background: transparent; box-shadow: none; border-style: dashed; color: var(--muted); }
 .pile.empty .back-art { border: none; }
 .pile.thin { box-shadow: 0 10px 18px var(--shadow); }
-.waste { position: relative; flex: none; width: calc(var(--deckW, 80px) * 1.3); height: var(--ch, 110px); }
+.waste { position: relative; flex: none; width: calc(var(--cw, 80px) + 16px); height: var(--ch, 106px); }
 .waste .kcard { top: 0; }
 .deck-info { flex: 1; min-width: 0; text-align: right; padding-bottom: 6px; }
 .deck-info .eyebrow { font-size: 11px; letter-spacing: 0.16em; color: var(--muted); font-weight: 700; }
@@ -322,7 +322,7 @@ a.game-link:active { transform: scale(0.98); }
   cursor: pointer; -webkit-touch-callout: none;
   transition: box-shadow 0.2s, translate 0.18s ease, border-color 0.2s;
 }
-.kcard .w { font-size: var(--fs, 15px); padding: calc((var(--uOff, 30px) - var(--fs, 15px)) / 2 - 1px) 4px 0; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.kcard .w { font-size: var(--fs, 15px); padding: calc((var(--uOff, 30px) - var(--fs, 15px)) / 2 - 1px) 4px 0; max-width: 100%; overflow-wrap: normal; word-break: keep-all; text-align: center; }
 .kcard.is-top { justify-content: center; }
 .kcard.is-top .w { padding-top: 0; }
 .kcard.is-top::after { content: ''; width: 22px; height: 1.5px; background: var(--btn-line); margin-top: 7px; }
@@ -330,9 +330,10 @@ a.game-link:active { transform: scale(0.98); }
 .kcard.cat .band {
   width: 100%; box-sizing: border-box; flex: none; min-height: var(--uOff, 30px);
   display: grid; place-items: center; padding: 3px 4px;
-  background: var(--c); color: var(--ci); font-size: var(--bfs, 10px); letter-spacing: 0.12em; line-height: 1.2;
+  background: var(--c); color: var(--ci); font-size: var(--bfs, 10px); letter-spacing: var(--bls, 0.12em); line-height: 1.2;
 }
-.kcard.cat .kind { flex: 1; display: grid; place-items: center; font-size: 9px; letter-spacing: 0.2em; color: var(--muted); }
+.kcard.cat .band { min-height: max(var(--uOff, 26px), calc(var(--ch, 106px) * 0.36)); }
+.kcard.cat .kind { flex: 1; display: grid; place-items: center; font-size: 8.5px; letter-spacing: 0.18em; color: var(--muted); }
 .kcard.cat.is-top::after { display: none; }
 .kcard.cat.mystery { border-color: var(--mystery); }
 .kcard.cat.mystery .band { background: var(--mystery); color: var(--mystery-ink); }
@@ -353,47 +354,48 @@ a.game-link:active { transform: scale(0.98); }
 @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
 
 /* Columns */
-.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--nc, 4), minmax(0, 1fr)); gap: 9px; }
-.col { position: relative; min-width: 0; cursor: pointer; border-radius: 10px; }
+.cols { flex: 1; min-height: 0; display: flex; justify-content: center; gap: var(--cg, 9px); }
+.col { position: relative; flex: none; width: var(--cw, 80px); cursor: pointer; border-radius: 10px; }
 .col .col-empty {
   position: absolute; left: 0; right: 0; top: 0; height: var(--ch, 110px); box-sizing: border-box;
   border-radius: 10px; border: 1.5px dashed var(--btn-line);
 }
 .col.target .col-empty { border-color: var(--ink); background: var(--hover); }
 
-/* Category slots */
-.slots { display: grid; grid-template-columns: repeat(var(--ns, 3), minmax(0, 1fr)); gap: 9px; height: var(--slotH, 190px); flex: none; }
+/* Category slots: card-sized piles */
+.slots { display: flex; justify-content: center; gap: var(--cg, 9px); flex: none; }
 .slot {
-  position: relative; min-width: 0; border-radius: 12px; padding: 0; overflow: hidden; cursor: pointer;
-  font: inherit; color: var(--ink); text-align: center;
-  background: var(--face); border: none;
-  box-shadow: 0 0 0 1.5px var(--line), 0 8px 18px var(--shadow);
+  position: relative; flex: none; width: var(--cw, 80px); height: var(--ch, 106px); box-sizing: border-box;
+  border-radius: 10px; padding: 0; overflow: hidden; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--ink); text-align: center;
+  background: var(--face); border: 2px solid var(--c);
+  --d1: calc(min(var(--depth, 0), 1) * 3px); --d2: calc(min(max(var(--depth, 0) - 1, 0), 1) * 6px);
+  box-shadow: 0 var(--d1) 0 -1px var(--face-line), 0 var(--d2) 0 -2px var(--back-line), 0 8px 16px var(--shadow);
   display: flex; flex-direction: column;
   transition: box-shadow 0.2s, transform 0.12s;
 }
-.slot:active { transform: scale(0.985); }
-.slot .band { flex: none; background: var(--c); color: var(--ci); padding: 8px 5px 7px; font-size: 10px; letter-spacing: 0.14em; font-weight: 700; line-height: 1.25; }
-.slot.mystery .band { background: var(--mystery); color: var(--mystery-ink); }
-.slot .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 7px 6px 2px; overflow: hidden; }
-.slot .list span {
-  font-size: 12.5px; letter-spacing: 0.06em; font-weight: 700; padding: 3px 2px; border-radius: 6px;
-  background: color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.slot:active { transform: scale(0.97); }
+.slot .band {
+  flex: none; min-height: calc(var(--ch, 106px) * 0.36); box-sizing: border-box; display: grid; place-items: center;
+  background: var(--c); color: var(--ci); padding: 15px 3px 5px; font-size: var(--bfs, 10px); letter-spacing: var(--bls, 0.12em); overflow-wrap: anywhere; line-height: 1.2;
 }
-.slot.mystery .list span { background: var(--soft); }
-.slot .list .more { background: none; color: var(--muted); font-size: 11px; padding: 0; }
-.slot .list .drop { background: none; border: 1.5px dashed var(--c); color: var(--muted); font-size: 10px; letter-spacing: 0.12em; padding: 3px 0; }
-.slot .n { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 0 7px; font-variant-numeric: tabular-nums; }
-.slot.target { box-shadow: 0 0 0 2px var(--c), 0 0 0 7px color-mix(in srgb, var(--c) 28%, transparent), 0 8px 18px var(--shadow); }
-.slot.mystery.target { --c: var(--ink); }
+.slot.mystery { border-color: var(--mystery); }
+.slot.mystery .band { background: var(--mystery); color: var(--mystery-ink); letter-spacing: 0.3em; }
+.slot .last { flex: 1; display: grid; place-items: center; padding: 0 3px; font-size: calc(var(--fs, 14px) * 0.92); letter-spacing: 0.06em; color: var(--muted); line-height: 1.1; }
+.slot .n {
+  position: absolute; left: 6px; top: 4px; z-index: 1; font-size: 10px; color: var(--ci); opacity: 0.85; font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+}
+.slot.mystery .n { color: var(--mystery-ink); }
+.slot.target { box-shadow: 0 0 0 2px var(--c), 0 0 0 7px color-mix(in srgb, var(--c) 28%, transparent), 0 8px 16px var(--shadow); }
 .slot.empty {
   background: transparent; box-shadow: none; border: 1.5px dashed var(--btn-line);
-  justify-content: center; align-items: center; gap: 8px; color: var(--muted); padding: 8px;
+  justify-content: center; align-items: center; gap: 6px; color: var(--muted); padding: 6px;
 }
-.slot.empty p { font-size: 10px; letter-spacing: 0.14em; font-weight: 700; line-height: 1.4; }
+.slot.empty p { font-size: min(9.5px, calc(var(--cw, 80px) / 8.4)); letter-spacing: 0.08em; }
 .slot.empty.target { border-color: var(--ink); color: var(--ink); background: var(--hover); }
-.slot.sealed { background: var(--c); color: var(--ci); justify-content: center; align-items: center; gap: 6px; animation: seal 1s ease forwards; padding: 8px; }
-.slot.sealed p { font-size: 10px; letter-spacing: 0.14em; font-weight: 700; line-height: 1.3; }
-@keyframes seal { 0% { transform: scale(1); } 25% { transform: scale(1.05); } 100% { transform: scale(0.96); opacity: 0.0; } }
+.slot.sealed { background: var(--c); color: var(--ci); justify-content: center; align-items: center; gap: 6px; animation: seal 1s ease forwards; padding: 6px; }
+.slot.sealed p { font-size: var(--bfs, 10px); letter-spacing: var(--bls, 0.12em); line-height: 1.25; }
+@keyframes seal { 0% { transform: scale(1); } 25% { transform: scale(1.06); } 100% { transform: scale(0.94); opacity: 0; } }
 .slot.reveal .band { animation: reveal 0.7s ease; }
 @keyframes reveal { from { filter: brightness(1.6); letter-spacing: 0.4em; } }
 
@@ -420,3 +422,4 @@ a.game-link:active { transform: scale(0.98); }
   .stage { margin-top: 8px; }
   .info-line { font-size: 14px; }
 }
+.kcard { border-radius: 9px; }

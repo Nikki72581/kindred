@@ -10,10 +10,10 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/style.css?v=1', '/words.js?v=1', '/core.js?v=1', '/game.js?v=1', '/pwa.js?v=1',
+  '/', '/index.html', '/style.css?v=2', '/words.js?v=2', '/core.js?v=2', '/game.js?v=2', '/pwa.js?v=2',
   '/manifest.webmanifest', '/favicon.svg',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
   '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg',
