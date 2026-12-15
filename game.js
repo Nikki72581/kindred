@@ -897,6 +897,7 @@
     } else {
       S.keepBest(store, run(), state.level);
       store.set(run() + 'level', state.level + 1);
+      if (window.Cozy) window.Cozy.levelDone(state.level, { mode: state.mode });
       if (hasRewards()) {
         keepBest(run() + 'stars', state.level);
         result = R.finish(bank(), stars, { peeks: state.peekLeft - PEEKS, undos: state.undoLeft - UNDOS });
@@ -957,7 +958,7 @@
     const daily = state.mode === 'daily';
     state.complete = false;
     loadGame(true);
-    if (daily) { state.paused = false; openMenu(); } else dealIn();
+    if (daily) { state.paused = false; openMenu(); } else if (cozyGate()) dealIn();
   }
 
   // ---------- Theme ----------
@@ -1084,7 +1085,13 @@
     refreshMain();
     showPane('menuMain');
   }
+  // Inside the Cozy Hill app (window.Cozy), a level past the free ones opens the
+  // app's paywall as play is about to start: when the menu closes or the next
+  // level loads. On the web there is no window.Cozy, and every level plays.
+  const cozyGate = () => !window.Cozy || window.Cozy.gate(state.level, state.mode, state.tier);
+
   function closeMenu() {
+    if (!cozyGate()) return;
     menuEl.hidden = true;
     $('table').inert = false;
     state.paused = false;
