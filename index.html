@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Kindred</title>
   <meta name="description" content="A calm word solitaire. Gather the words that belong together onto their category piles." />
   <meta name="theme-color" content="#f8f1e7" />
@@ -17,139 +17,202 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="shared.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=3" />
   <script>
-    // Pick light or dark before the first paint so there's no flash (same approach as Sandfall and Pour).
+    // Theme, light or dark, and text size, all before the first paint so nothing flashes.
     try {
-      var t = JSON.parse(localStorage.getItem('kindred.theme') || '"auto"');
-      if (t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.dataset.theme = 'dark';
-      }
+      var read = function (k) { try { return JSON.parse(localStorage.getItem('kindred.' + k)); } catch (e) { return null; } };
+      var root = document.documentElement, t = read('theme') || 'auto', look = read('look');
+      root.dataset.theme = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      root.dataset.look = /^(classic|garden|candy|cabin|winter|zen|neon)$/.test(look) ? look : 'classic';
+      if (read('text') === 'large') root.dataset.text = 'large';
     } catch (e) {}
   </script>
 </head>
 <body>
   <main class="card" id="card">
-    <header class="top">
-      <div class="actions left">
-        <button class="icon-btn" id="pauseBtn" aria-label="Pause and open the menu" title="Menu">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6v12M15 6v12"/></svg>
-        </button>
-        <button class="icon-btn" id="hintBtn" aria-label="Show a hint" title="Hint">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
-        </button>
-      </div>
-      <div class="titles">
-        <h1>KINDRED</h1>
-        <p class="sub" id="sub">LEVEL 1</p>
-      </div>
-      <div class="actions">
-        <button class="icon-btn" id="soundBtn" aria-label="Toggle sound" title="Sound">
-          <svg class="ico-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
-          <svg class="ico-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
-        </button>
-        <button class="icon-btn" id="themeBtn" aria-label="Switch to dark mode" title="Light / dark">
-          <svg class="ico-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-          <svg class="ico-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
-        </button>
-      </div>
-    </header>
+    <!-- Drifting motes, behind everything (fx.js) -->
+    <canvas class="fx" id="motes" aria-hidden="true"></canvas>
 
-    <div class="progress">
-      <div class="bar"><div class="bar-fill" id="barFill"></div></div>
-      <span id="pct">0%</span>
-    </div>
-
-    <!-- The board is drawn by game.js -->
-    <section class="stage" id="stage">
-      <div class="deckrow">
-        <button class="pile stock" id="stock" aria-label="Deck">
-          <span class="back-art" aria-hidden="true"><svg viewBox="0 0 40 24" width="40" height="24"><path d="M0 18 C 8 10 14 10 20 15 C 26 20 32 18 40 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="6" r="4" fill="#eba65d"/></svg></span>
-          <b class="count" id="stockCount">0</b>
-        </button>
-        <div class="waste" id="waste"></div>
-        <div class="deck-info">
-          <p class="eyebrow" id="infoTop"></p>
-          <p class="info-line" id="infoLine"></p>
+    <div class="table" id="table">
+      <header class="top">
+        <div class="actions left">
+          <button class="icon-btn" id="pauseBtn" aria-label="Open the menu" title="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+          <button class="icon-btn" id="hintBtn" aria-label="Show a hint" title="Hint"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
         </div>
+        <div class="titles">
+          <h1>KINDRED</h1>
+          <p class="sub" id="sub">LEVEL 1</p>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" id="soundBtn" aria-label="Turn sound off" title="Sound">
+            <svg class="ico-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+            <svg class="ico-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+          </button>
+          <button class="icon-btn" id="themeBtn" aria-label="Switch to dark mode" title="Light / dark">
+            <svg class="ico-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+            <svg class="ico-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="progress">
+        <div class="bar" id="bar" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar-fill" id="barFill"></div></div>
+        <span id="pct" aria-hidden="true">0%</span>
       </div>
-      <div class="slots" id="slots"></div>
-      <div class="cols" id="cols"></div>
-      <p class="peek-line" id="peekLine" hidden></p>
-    </section>
 
-    <p class="hint" id="hint" aria-live="polite">TAP A WORD · THEN TAP WHERE IT BELONGS</p>
+      <aside class="guide" id="guide" hidden aria-live="polite">
+        <div><h2 id="guideTitle"></h2><p id="guideText"></p></div>
+        <button type="button" class="guide-skip" id="guideSkip">SKIP</button>
+      </aside>
 
-    <div class="tools">
-      <button class="tool" id="undoBtn" aria-label="Undo the last move">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/></svg>
-        <span>UNDO</span><b class="count" id="undoCount">5</b>
-      </button>
-      <button class="tool" id="peekBtn" aria-label="Peek at the hidden cards">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
-        <span>PEEK</span><b class="count" id="peekCount">2</b>
-      </button>
-      <button class="tool" id="slotBtn" aria-label="Open one more category slot">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg>
-        <span>SLOT</span><b class="count" id="slotCount">1</b>
-      </button>
+      <!-- The board is drawn by game.js -->
+      <section class="stage" id="stage" aria-label="Card table">
+        <div class="deckrow">
+          <button class="pile stock" id="stock" aria-label="Deck"><span class="pile-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></span><b class="pile-count" id="stockCount">0</b></button>
+          <div class="waste" id="waste"></div>
+          <div class="deck-info">
+            <p class="eyebrow" id="infoTop"></p>
+            <div class="kin" id="kin" aria-hidden="true"></div>
+            <p class="info-line" id="infoLine"></p>
+          </div>
+        </div>
+        <div class="slots" id="slots"></div>
+        <div class="cols" id="cols"></div>
+        <p class="peek-line" id="peekLine" hidden></p>
+      </section>
+
+      <p class="hint" id="hint" role="status" aria-live="polite"></p>
+
+      <div class="tools">
+        <button class="tool" id="undoBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/></svg><span>UNDO</span><b class="tool-count" id="undoCount">5</b></button>
+        <button class="tool" id="peekBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><span>PEEK</span><b class="tool-count" id="peekCount">2</b></button>
+        <button class="tool" id="slotBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg><span>SLOT</span><b class="tool-count" id="slotCount">1</b></button>
+      </div>
     </div>
 
-    <!-- Main menu: the title screen at launch, and the pause screen during play -->
+    <!-- Celebration pieces, in front of the cards and behind the result card (fx.js) -->
+    <canvas class="fx front" id="fx" aria-hidden="true"></canvas>
+
+    <!-- Menu: the title screen at launch, and the pause screen during play -->
     <section class="menu" id="menu" hidden>
       <div class="menu-pane" id="menuMain">
         <img class="menu-logo" src="icons/icon.svg" alt="" />
         <h2 class="menu-title">KINDRED</h2>
         <p class="menu-tag" id="menuTag">A CALM WORD SOLITAIRE</p>
+        <div class="seg mode-picker" id="modePicker" role="group" aria-label="Game mode">
+          <button type="button" data-mode="challenge" aria-pressed="true">CHALLENGE</button><button type="button" data-mode="zen" aria-pressed="false">ZEN</button><button type="button" data-mode="daily" aria-pressed="false">DAILY</button><button type="button" data-mode="practice" aria-pressed="false">PRACTICE</button>
+        </div>
+        <p class="mode-description" id="modeDescription"></p>
+        <label class="practice-picker" id="practicePicker" hidden>Difficulty
+          <select id="practiceTier"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option><option value="extreme">Extreme</option></select>
+        </label>
         <div class="menu-buttons">
           <button class="menu-btn primary" id="mContinue"><span id="mContinueLabel">PLAY</span><small id="mContinueSub"></small></button>
-          <button class="menu-btn" id="mDaily"><span id="mDailyLabel">DAILY DECK</span><small id="mDailySub">Same deal for everyone today</small></button>
-          <button class="menu-btn" id="mRestart">RESTART</button>
+          <button class="menu-btn" id="mRestart">RESTART LEVEL</button>
+          <button class="menu-btn" id="mStats">MY PROGRESS</button>
           <button class="menu-btn" id="mHow">HOW TO PLAY</button>
           <button class="menu-btn" id="mSettings">SETTINGS</button>
-          <button class="menu-btn" id="mGames">MORE GAMES</button>
-          <!-- Shown only when the game can be installed and isn't already -->
-          <button class="menu-btn" id="installBtn" hidden>INSTALL APP</button>
+          <div class="menu-row">
+            <button class="menu-btn small" id="mGames">MORE GAMES</button>
+            <!-- Shown only when the game can be installed and isn't already -->
+            <button class="menu-btn small" id="installBtn" hidden>INSTALL APP</button>
+          </div>
           <button class="menu-btn quiet" id="mNew">NEW GAME</button>
         </div>
       </div>
 
-      <div class="menu-pane" id="menuHow" hidden>
-        <p class="menu-eyebrow">HOW TO PLAY</p>
-        <ol class="how">
-          <li><b>Gather the kin.</b> Every word belongs to one category. Get all of a category's words onto its pile.</li>
-          <li><b>Open a pile</b> by putting a <i>category card</i> (the one with the colored band) on an empty slot.</li>
-          <li><b>Tap a word, then tap where it goes:</b> its pile, an empty column, or a word of the same kind. Words of one kind move together.</li>
-          <li><b>Tap the deck</b> to turn a card over. It turns back over when it runs out.</li>
-          <li>A full pile is gathered and frees its slot. Slots are few, so choose which kind to open.</li>
-          <li><b>? ? ?</b> piles are a mystery: their name shows once three words are in.</li>
-        </ol>
-        <p class="setting-note">Tap a word twice to send it straight home. Fewer moves and wrong guesses earn more stars.</p>
+      <div class="menu-pane" id="menuStats" hidden>
+        <p class="menu-eyebrow">MY PROGRESS</p>
+        <h3 class="confirm-title" tabindex="-1">A little progress every day</h3>
+        <div class="stat-grid" aria-label="Daily deck statistics">
+          <div><strong id="statTotal">0</strong><span>DAILY SOLVED</span></div>
+          <div><strong id="statCurrent">0</strong><span>DAY STREAK</span></div>
+          <div><strong id="statLongest">0</strong><span>BEST STREAK</span></div>
+        </div>
+        <p class="menu-eyebrow calendar-label">LAST 14 DAYS · UTC</p>
+        <div class="daily-calendar" id="dailyCalendar" role="list" aria-label="Daily deck history"></div>
+        <p class="setting-note">Filled dates are gathered. An outline marks today.</p>
+        <div class="stat-grid">
+          <div><strong id="statChallenge">0</strong><span>CHALLENGE LEVELS</span></div>
+          <div><strong id="statZen">0</strong><span>ZEN LEVELS</span></div>
+          <div><strong id="statPractice">0</strong><span>PRACTICE LEVELS</span></div>
+        </div>
+        <div class="stat-grid">
+          <div><strong id="statStars">0</strong><span>TOTAL STARS</span></div>
+          <div><strong id="statRun">0</strong><span>PERFECT IN A ROW</span></div>
+          <div><strong id="statBestRun">0</strong><span>BEST RUN</span></div>
+        </div>
+        <p class="setting-note">Perfect means three stars. Progress is stored on this device, and level counts reflect the current run.</p>
         <button class="menu-btn back" data-back>BACK</button>
       </div>
 
-      <div class="menu-pane" id="menuSettings" hidden>
-        <p class="menu-eyebrow">SETTINGS</p>
+      <div class="menu-pane" id="menuHow" hidden>
+        <p class="menu-eyebrow">HOW TO PLAY</p>
+        <h3 class="confirm-title" tabindex="-1">Gather the kin</h3>
+        <ol class="steps help-steps">
+          <li>Every word belongs to one category. Bring all of a category's words to its pile to gather it.</li>
+          <li><b>Open a pile</b> by putting a category card, the one with the colored band, on an empty slot. Slots are few, so choose which kind to open.</li>
+          <li><b>Tap a word, then tap where it goes:</b> its pile, an empty column, or a word of the same kind. Words of one kind move together. Tap a word twice to send it straight home.</li>
+          <li><b>Tap the deck</b> to turn a card over. It turns back over when it runs out, as often as you like.</li>
+          <li><b>? ? ?</b> piles are a mystery. Their name shows once three words are in.</li>
+          <li><b>Peek</b> shows the hidden cards for a moment, <b>Slot</b> opens one more slot, and the light bulb shows a good next move.</li>
+          <li>Fewer moves and wrong guesses earn more stars. Three stars earns an extra peek for the next level (you can hold two), and every third perfect level in a row adds an extra undo.</li>
+          <li><b>Zen</b> has the same levels with no limits and no stars. <b>Daily</b> is one deck a day, the same for everyone. <b>Practice</b> lets you pick a difficulty.</li>
+        </ol>
+        <div class="menu-buttons"><button class="menu-btn primary" id="guideStart">GUIDE ME</button><button class="menu-btn" data-back>BACK</button></div>
+      </div>
+
+      <div class="menu-pane settings-pane" id="menuSettings" hidden>
+        <div class="pane-bar">
+          <button type="button" class="icon-btn pane-back" data-back aria-label="Back to the menu" title="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <h2 class="menu-eyebrow pane-title" tabindex="-1">SETTINGS</h2>
+          <span aria-hidden="true"></span>
+        </div>
+
+        <h3 class="setting-group">Theme</h3>
+        <div class="look-list" id="lookList" role="radiogroup" aria-label="Theme"></div>
+        <p class="setting-note">Each theme changes the cards, the table and the scenery. The deals stay the same, so you can switch at any time, even mid-level.</p>
+
+        <h3 class="setting-group">Display</h3>
         <div class="setting">
-          <span class="setting-label">Sound</span>
-          <div class="seg" id="segSound" role="group" aria-label="Sound">
-            <button data-v="on">ON</button><button data-v="off">OFF</button>
-          </div>
+          <span class="setting-label" id="lblTheme">Appearance</span>
+          <div class="seg" id="segTheme" role="group" aria-labelledby="lblTheme"><button type="button" data-v="auto" aria-pressed="false">AUTO</button><button type="button" data-v="light" aria-pressed="false">LIGHT</button><button type="button" data-v="dark" aria-pressed="false">DARK</button></div>
+        </div>
+        <p class="setting-note">Auto follows your device's light or dark setting.</p>
+        <div class="setting">
+          <span class="setting-label" id="lblText">Text size</span>
+          <div class="seg" id="segText" role="group" aria-labelledby="lblText"><button type="button" data-v="standard" aria-pressed="false">STANDARD</button><button type="button" data-v="large" aria-pressed="false">LARGE</button></div>
+        </div>
+        <p class="setting-note">Large makes words, labels and buttons easier to read.</p>
+        <div class="setting stacked">
+          <span class="setting-label" id="lblBands">Category colors</span>
+          <div class="seg" id="segBands" role="group" aria-labelledby="lblBands"><button type="button" data-v="theme" aria-pressed="false">MATCH THEME</button><button type="button" data-v="contrast" aria-pressed="false">HIGH CONTRAST</button></div>
+          <p class="setting-note">High contrast uses colors that stay distinct for colorblind players. The category's name is always on its pile.</p>
         </div>
         <div class="setting">
-          <span class="setting-label">Appearance</span>
-          <div class="seg" id="segTheme" role="group" aria-label="Appearance">
-            <button data-v="auto">AUTO</button><button data-v="light">LIGHT</button><button data-v="dark">DARK</button>
-          </div>
+          <span class="setting-label" id="lblMoves">Move count</span>
+          <div class="seg" id="segMoves" role="group" aria-labelledby="lblMoves"><button type="button" data-v="on" aria-pressed="false">SHOW</button><button type="button" data-v="off" aria-pressed="false">HIDE</button></div>
+        </div>
+        <p class="setting-note">Shows your moves and par while you play. Hidden, stars still count it.</p>
+
+        <h3 class="setting-group">Feedback</h3>
+        <div class="setting">
+          <span class="setting-label" id="lblSound">Sound</span>
+          <div class="seg" id="segSound" role="group" aria-labelledby="lblSound"><button type="button" data-v="on" aria-pressed="false">ON</button><button type="button" data-v="off" aria-pressed="false">OFF</button></div>
         </div>
         <div class="setting">
-          <span class="setting-label">Move count</span>
-          <div class="seg" id="segMoves" role="group" aria-label="Move count">
-            <button data-v="on">SHOW</button><button data-v="off">HIDE</button>
-          </div>
+          <span class="setting-label" id="lblHaptics">Haptics</span>
+          <div class="seg" id="segHaptics" role="group" aria-labelledby="lblHaptics"><button type="button" data-v="on" aria-pressed="false">ON</button><button type="button" data-v="off" aria-pressed="false">OFF</button></div>
         </div>
-        <p class="setting-note">Appearance Auto follows your device. Hiding the move count keeps it out of sight while you play; stars still count it.</p>
-        <button class="menu-btn back" data-back>BACK</button>
+        <p class="setting-note" id="hapticsNote"></p>
+        <div class="setting">
+          <span class="setting-label" id="lblEffects">Ambient effects</span>
+          <div class="seg" id="segEffects" role="group" aria-labelledby="lblEffects"><button type="button" data-v="on" aria-pressed="false">ON</button><button type="button" data-v="off" aria-pressed="false">OFF</button></div>
+        </div>
+        <p class="setting-note">Drifting motes and falling pieces. Reduce Motion on your device also turns them off.</p>
+        <button class="menu-btn back" data-back>DONE</button>
       </div>
 
       <!-- Links to the sibling games. Keep this list the same in all five games. -->
@@ -208,21 +271,30 @@
     </div>
   </div>
 
-  <div class="overlay" id="done" hidden>
-    <div class="done-card result" role="dialog" aria-labelledby="doneTitle">
-      <p class="eyebrow" id="doneEyebrow">LEVEL 1 · GATHERED</p>
-      <h2 id="doneTitle">Every word is home.</h2>
+  <div class="overlay win" id="done" hidden>
+    <div class="done-card result" id="doneCard" role="dialog" aria-modal="true" aria-labelledby="doneTitle" aria-describedby="doneText">
+      <p class="eyebrow" id="doneEyebrow"></p>
+      <h2 id="doneTitle"></h2>
+      <div class="stars" id="stars" role="img"></div>
+      <div class="done-badges" id="doneBadges" aria-hidden="true" hidden></div>
       <p class="done-text" id="doneText"></p>
       <div class="gathered" id="gathered"></div>
-      <div class="stars" id="stars" role="img"></div>
       <p class="eyebrow" id="doneStats"></p>
       <button id="nextBtn">NEXT LEVEL</button>
     </div>
   </div>
 
-  <script src="words.js?v=2"></script>
-  <script src="core.js?v=2"></script>
-  <script src="game.js?v=2"></script>
-  <script src="pwa.js?v=2"></script>
+  <script src="shared.js?v=3"></script>
+  <script src="words.js?v=3"></script>
+  <script src="core.js?v=3"></script>
+  <script src="rewards.js?v=3"></script>
+  <script src="saves.js?v=3"></script>
+  <script src="looks.js?v=3"></script>
+  <script src="art.js?v=3"></script>
+  <script src="layout.js?v=3"></script>
+  <script src="fx.js?v=3"></script>
+  <script src="sound.js?v=3"></script>
+  <script src="game.js?v=3"></script>
+  <script src="pwa.js?v=3"></script>
 </body>
 </html>

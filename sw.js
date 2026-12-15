@@ -6,14 +6,16 @@
  * away and quietly refreshed in the background, so it's fast and current.
  * Bump VERSION to force every file to be fetched fresh.
  *
- * RELEASES: index.html loads words.js, core.js, game.js, style.css and pwa.js with a ?v= number.
+ * RELEASES: index.html loads the scripts and styles with a ?v= number.
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/style.css?v=2', '/words.js?v=2', '/core.js?v=2', '/game.js?v=2', '/pwa.js?v=2',
+  '/', '/index.html', '/shared.css?v=3', '/style.css?v=3',
+  '/shared.js?v=3', '/words.js?v=3', '/core.js?v=3', '/rewards.js?v=3', '/saves.js?v=3', '/looks.js?v=3',
+  '/art.js?v=3', '/layout.js?v=3', '/fx.js?v=3', '/sound.js?v=3', '/game.js?v=3', '/pwa.js?v=3',
   '/manifest.webmanifest', '/favicon.svg',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
   '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg', '/icons/games/spheresweeper.svg',

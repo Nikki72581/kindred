@@ -5,46 +5,52 @@
  * twice to send it straight to its pile. Open a pile by putting a category
  * card on an empty slot; a full pile is gathered and frees its slot.
  *
- * The rules, levels and solver live in core.js; the word bank in words.js.
- * This file draws the board (plain DOM, no canvas), handles taps, sound,
- * the menu and saving. Plain JavaScript, no build step, like Pour and Sandfall.
+ * This file runs the game: modes, taps, drawing, the menu and settings.
+ * The rest is split by job: core.js (rules, deals, solver), words.js,
+ * rewards.js (stars and extras), saves.js, looks.js (theme colors), art.js
+ * (card backs and shapes), layout.js (card sizes), fx.js (motes and
+ * celebration), sound.js, and shared.js (daily streaks and haptics, the same
+ * as in the sibling games). Plain JavaScript, no build step.
  */
 (() => {
   'use strict';
-  const K = window.KindredCore;
+  const K = window.KindredCore, R = window.KindredRewards, S = window.KindredSaves, T = window.KindredLooks;
+  const A = window.KindredArt, F = window.KindredLayout, Kit = window.CalmKit, Sound = window.KindredSound;
   const BANK = window.KINDRED_WORDS;
 
   // ---------- Tuning ----------
   const UNDOS = 5;            // undos per level
   const PEEKS = 2;            // peeks per level
   const EXTRA_SLOTS = 1;      // extra category slots per level
-  const PEEK_MS = 2600;       // how long a peek shows the hidden cards
+  const PEEK_MS = 2800;       // how long a peek shows the hidden cards
   const HINT_MS = 3400;       // how long a hint stays lit
   const HINT_REST_MS = 2500;  // before you can ask again
   const SEAL_MS = 950;        // a gathered pile's farewell
+  const CARD_DELAY_MS = 1500; // the celebration plays this long before the result card
   const SOLVER_LIMIT = 25000; // states the hint may look at
+  const KEEP_MOVES = 300;     // how far back Zen can undo
 
+  const MODES = ['challenge', 'zen', 'daily', 'practice'];
   const $ = (id) => document.getElementById(id);
-  const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
-    remove(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } },
-  };
-  const today = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  const prettyDay = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
+  const buttons = (id) => [...$(id).querySelectorAll('button')];
+  let storage = null;
+  try { storage = window.localStorage; } catch { /* blocked: play without saving */ }
+  const store = S.createStore(storage);
+  S.migrate(store, Kit.validDate);
+
+  const prettyDay = (key) => new Date(key + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const titleCase = (w) => w.toLowerCase().replace(/(^|[\s-])\S/g, (m) => m.toUpperCase());
+  const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  const oneOf = (list, v, d) => (list.includes(v) ? v : d);
 
   // ---------- State ----------
   const state = {
-    mode: 'level',        // 'level' | 'daily'
+    mode: oneOf(MODES, store.get('mode'), 'challenge'),
+    tier: oneOf(K.TIERS, store.get('practice.difficulty'), 'easy'),
     level: 1,
     day: '',
     L: null,              // the deal: cats, cards, need, par
     s: null,              // the board (see core.js)
-    baseSlots: 3,
     history: [],
     undoLeft: UNDOS, peekLeft: PEEKS, slotLeft: EXTRA_SLOTS,
     moves: 0, misses: 0, undosUsed: 0,
@@ -52,61 +58,116 @@
     complete: false,
     paused: true,
     peeking: false,
+    fresh: true,          // not dealt onto the table yet
     sealing: {},          // slot index -> { cat, until }
     revealSlot: -1,       // slot whose mystery name just showed
     hint: null,           // { ids, slot, col, stock }
     hintRest: 0,
+    guide: 0,             // step of the guided intro, 0 when off
   };
+  const settings = {
+    look: T.lookById(store.get('look')),
+    theme: oneOf(['auto', 'light', 'dark'], store.get('theme'), 'auto'),
+    contrast: store.get('bands') === 'contrast',
+    showMoves: store.get('showMoves', false) === true,
+    haptics: store.get('haptics', true) !== false,
+    effects: store.get('effects', true) !== false,
+  };
+  const darkDevice = matchMedia('(prefers-color-scheme: dark)');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const isDark = () => (settings.theme === 'auto' ? darkDevice.matches : settings.theme === 'dark');
+  const isLarge = () => document.documentElement.dataset.text === 'large';
   const card = (id) => state.L.cards[id];
-  const saveKey = () => (state.mode === 'daily' ? 'kindred.daily' : 'kindred.save');
+  const isZen = () => state.mode === 'zen';
 
-  function startGame(mode, resume) {
-    state.mode = mode;
+  // ---------- Feedback ----------
+  const feedback = new Kit.Feedback(); // haptics only; the sounds are Kindred's own
+  feedback.setHaptics(settings.haptics);
+  Sound.muted = store.get('muted', false) === true;
+  const sfx = Sound.sfx;
+  const buzz = (cue) => feedback.play(cue, reduceMotion.matches);
+  const fx = window.createKindredFx($('motes'), $('fx'));
+
+  // ---------- Modes and saving ----------
+  // Each mode and practice tier keeps its own level, save, stars and extras (see saves.js).
+  const runOf = (mode, tier = state.tier) => ({ challenge: '', zen: 'zen.v1.', practice: `practice.v1.${tier}.`, daily: 'daily' }[mode]);
+  const run = () => runOf(state.mode);
+  const saveKey = () => (state.mode === 'daily' ? 'daily' : run() + 'save');
+  const hasRewards = () => state.mode === 'challenge' || state.mode === 'practice';
+  const bank = () => R.parse(hasRewards() ? store.get(run() + 'rewards', null) : null);
+  const begun = (v) => !!v && (v.moves > 0 || !!(v.s && (v.s.placed > 0 || v.s.waste.length)) || !!(v.history && v.history.length));
+  const inProgress = () => !state.complete && (begun(state) || state.slotLeft < EXTRA_SLOTS);
+  const completedDays = () => Kit.completedDates(store.get('daily.v1.completed', []));
+
+  function loadGame(resume) {
+    clearTimeout(doneTimer);
     $('done').hidden = true;
+    $('card').inert = false;
+    hideGuide();
+    fx.clear();
+    const { mode } = state;
+    let saved = resume ? store.get(saveKey(), null) : null;
     let spec, seed;
     if (mode === 'daily') {
-      state.day = today();
-      spec = K.dailySpec();
-      seed = K.hashString('daily:' + state.day);
+      const today = Kit.dailyDate();
+      // A deck begun just before midnight UTC can still be finished; it counts for its own day.
+      state.day = saved && saved.day === Kit.dayOffset(today, -1) && begun(saved) ? saved.day : today;
+      spec = K.dailySpec(); seed = K.dailySeed(state.day);
     } else {
-      state.level = store.get('kindred.level', 1);
-      spec = K.levelSpec(state.level);
-      seed = state.level;
+      state.level = S.level(store, run());
+      spec = mode === 'practice' ? K.practiceSpec(state.tier) : K.levelSpec(state.level);
+      seed = mode === 'practice' ? K.practiceSeed(state.tier, state.level) : state.level;
     }
     state.L = K.buildLevel(BANK, spec, seed);
-    state.baseSlots = spec.slots;
-    const saved = resume ? store.get(saveKey(), null) : null;
-    const fits = saved && (mode === 'daily' ? saved.day === state.day : saved.level === state.level);
-    if (fits) {
-      state.s = saved.s;
-      state.history = saved.history || [];
-      ({ undoLeft: state.undoLeft, peekLeft: state.peekLeft, slotLeft: state.slotLeft, moves: state.moves, misses: state.misses, undosUsed: state.undosUsed } = saved);
-    } else {
-      state.s = K.clone(state.L.state);
-      state.history = [];
-      state.undoLeft = UNDOS; state.peekLeft = PEEKS; state.slotLeft = EXTRA_SLOTS;
-      state.moves = 0; state.misses = 0; state.undosUsed = 0;
-      store.remove(saveKey());
-    }
-    state.sel = null; state.complete = false; state.peeking = false;
-    state.sealing = {}; state.revealSlot = -1; state.hint = null;
+    const fits = saved && (mode === 'daily' ? saved.day === state.day : saved.level === state.level) && S.validBoard(state.L, saved.s);
+    if (!fits) saved = null;
+    const extra = bank();
+    const count = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
+    state.s = saved ? saved.s : K.clone(state.L.state);
+    state.history = saved && Array.isArray(saved.history) ? saved.history.filter((h) => h && S.validBoard(state.L, h.s)) : [];
+    state.undoLeft = count(saved && saved.undoLeft, UNDOS + extra.undos);
+    state.peekLeft = count(saved && saved.peekLeft, PEEKS + extra.peeks);
+    state.slotLeft = Math.min(EXTRA_SLOTS, count(saved && saved.slotLeft, EXTRA_SLOTS));
+    state.moves = count(saved && saved.moves, 0);
+    state.misses = count(saved && saved.misses, 0);
+    state.undosUsed = count(saved && saved.undosUsed, 0);
+    Object.assign(state, { sel: null, complete: false, peeking: false, fresh: !saved, sealing: {}, revealSlot: -1, hint: null });
+    $('peekLine').hidden = true;
+    if (!saved) store.remove(saveKey());
     render();
     setHint(defaultHint());
   }
 
   function saveNow() {
-    if (state.complete || !state.s) return;
+    if (state.complete || !state.s || !inProgress()) return;
     store.set(saveKey(), {
-      level: state.level, day: state.day, s: state.s, history: state.history.slice(-30),
+      level: state.level, day: state.day, s: state.s, history: state.history.slice(isZen() ? -120 : -30),
       undoLeft: state.undoLeft, peekLeft: state.peekLeft, slotLeft: state.slotLeft,
       moves: state.moves, misses: state.misses, undosUsed: state.undosUsed,
     });
   }
 
+  function switchMode(mode) {
+    if (state.complete || mode === state.mode) return;
+    saveNow();
+    state.mode = mode;
+    store.set('mode', mode);
+    loadGame(true);
+    refreshMain();
+  }
+  function setTier(tier) {
+    if (state.complete || tier === state.tier) return;
+    saveNow();
+    state.tier = tier;
+    store.set('practice.difficulty', tier);
+    loadGame(true);
+    refreshMain();
+  }
+
   // ---------- Moves ----------
   function snapshot() {
     state.history.push({ s: K.clone(state.s), moves: state.moves });
-    if (state.history.length > 60) state.history.shift();
+    if (state.history.length > KEEP_MOVES) state.history.shift();
   }
 
   function onStock() {
@@ -117,6 +178,7 @@
     const before = capture();
     const what = K.draw(s);
     sfx(what === 'recycle' ? 'recycle' : 'draw');
+    buzz('clear');
     render(before);
     afterMove();
   }
@@ -149,19 +211,24 @@
       if (!K.placeError(state.L, state.s, sel.ids, { t: 'col', i })) return doMove(sel.src, sel.ids, { t: 'col', i });
     }
     const col = state.s.cols[i];
-    if (!col.length) {
-      if (sel) { shake(sel.ids.map(cardEl)); setHint("ONLY A WORD OF THE SAME KIND GOES THERE", true); }
-      return;
-    }
+    if (!col.length) return;
     if (tappedId != null && col.indexOf(tappedId) < state.s.down[i]) return; // face-down
-    const run = K.topRun(state.L, state.s, i);
-    if (sel && tappedId != null && !run.includes(tappedId)) {
+    const top = K.topRun(state.L, state.s, i);
+    if (sel && tappedId != null && !top.includes(tappedId)) {
       shake(sel.ids.map(cardEl));
       setHint('A WORD ONLY STACKS ON ITS OWN KIND', true);
       state.sel = null; render();
       return;
     }
     selectFrom({ t: 'col', i });
+  }
+
+  // A word that doesn't belong. Zen doesn't count it.
+  function miss(text) {
+    if (!isZen()) state.misses++;
+    sfx('wrong'); buzz('blocked');
+    setHint(text, true);
+    saveNow();
   }
 
   function onSlot(i) {
@@ -173,131 +240,129 @@
     }
     const err = K.placeError(state.L, state.s, sel.ids, { t: 'slot', i });
     if (!err) return doMove(sel.src, sel.ids, { t: 'slot', i });
-    const slotEl = document.querySelector(`.slot[data-slot="${i}"]`);
-    shake([slotEl, ...sel.ids.map(cardEl)]);
-    if (err === 'wrong-kind') {
-      state.misses++;
-      sfx('wrong');
-      setHint(sel.ids.length > 1 ? "THOSE AREN'T THIS KIND" : "NOT THIS KIND · TRY ANOTHER PILE", true);
-      saveNow();
-    } else if (err === 'needs-category') setHint('AN EMPTY SLOT NEEDS A CATEGORY CARD', true);
-    else setHint('THIS PILE IS ALREADY OPEN', true);
+    if (err === 'wrong-kind') miss(sel.ids.length > 1 ? "THOSE AREN'T THIS KIND" : 'NOT THIS KIND · TRY ANOTHER PILE');
+    else setHint(err === 'needs-category' ? 'AN EMPTY SLOT NEEDS A CATEGORY CARD' : 'THIS PILE IS ALREADY OPEN', true);
+    const { ids } = sel;
     state.sel = null;
     render();
+    shake([slotEl(i), ...ids.map(cardEl)]);
   }
 
   // Tap a picked card again: send it home if its pile is open.
   function autoSend() {
     const { src, ids } = state.sel;
     const c = card(ids[0]);
-    const slots = state.s.slots;
-    let dest = -1;
-    if (c.kind === 'cat') dest = slots.findIndex((x) => x.cat === -1);
-    else dest = slots.findIndex((x) => x.cat === c.cat);
+    const { slots } = state.s;
+    const dest = slots.findIndex((x) => x.cat === (c.kind === 'cat' ? -1 : c.cat));
     if (dest >= 0) return doMove(src, ids, { t: 'slot', i: dest });
-    shake(ids.map(cardEl));
     if (c.kind === 'cat') setHint(state.slotLeft ? 'NO EMPTY SLOT · GATHER A PILE OR ADD A SLOT' : 'NO EMPTY SLOT · GATHER A PILE FIRST', true);
-    else { state.misses++; sfx('wrong'); setHint("ITS PILE ISN'T OPEN YET", true); }
+    else miss("ITS PILE ISN'T OPEN YET");
     state.sel = null;
     render();
+    shake(ids.map(cardEl));
   }
 
   function doMove(src, ids, dest) {
-    const L = state.L, s = state.s;
+    const { L, s } = state;
     snapshot();
     const before = capture();
+    const toPile = dest.t === 'slot';
     // Cards headed to a pile leave the board: fly a copy of each there.
-    const ghosts = dest.t === 'slot'
-      ? ids.map((id) => { const el = cardEl(id); return el ? { node: el.cloneNode(true), rect: el.getBoundingClientRect() } : null; }).filter(Boolean)
-      : [];
-    const slotBefore = dest.t === 'slot' ? s.slots[dest.i].cat : -1;
+    const ghosts = toPile ? ids.map((id) => { const el = cardEl(id); return el && { node: el.cloneNode(true), rect: el.getBoundingClientRect() }; }).filter(Boolean) : [];
+    const opening = toPile && s.slots[dest.i].cat === -1;
     const res = K.applyMove(L, s, src, ids, dest);
     state.moves++;
-    state.sel = null;
-    state.revealSlot = -1;
+    Object.assign(state, { sel: null, revealSlot: -1, hint: null });
     if (res.gathered >= 0) {
-      state.sealing[dest.i] = { cat: res.gathered, until: performance.now() + SEAL_MS };
-      setTimeout(() => { if (state.sealing[dest.i] && performance.now() >= state.sealing[dest.i].until) { delete state.sealing[dest.i]; render(); } }, SEAL_MS + 30);
-      sfx(K.isWon(s) ? 'win' : 'seal');
+      const until = performance.now() + SEAL_MS;
+      state.sealing[dest.i] = { cat: res.gathered, until };
+      setTimeout(() => { const seal = state.sealing[dest.i]; if (seal && seal.until === until) { delete state.sealing[dest.i]; renderSlots(); } }, SEAL_MS + 30);
+      if (!K.isWon(s)) { sfx('seal'); buzz('complete'); }
       setHint(`${L.cats[res.gathered].mystery ? 'THE MYSTERY · ' : ''}${L.cats[res.gathered].name} · GATHERED`);
-    } else if (dest.t === 'slot') {
-      const slot = s.slots[dest.i];
-      const cat = L.cats[slot.cat];
-      if (slotBefore === -1) {
+    } else if (toPile) {
+      const slot = s.slots[dest.i], cat = L.cats[slot.cat], n = slot.words.length;
+      buzz('clear');
+      if (opening) {
         sfx('open');
         setHint(cat.mystery ? 'A MYSTERY PILE · ITS NAME SHOWS AT THREE WORDS' : `${cat.name} IS OPEN`);
-      } else if (cat.mystery && slot.words.length >= K.MYSTERY_AT && slot.words.length - ids.length < K.MYSTERY_AT) {
+      } else if (cat.mystery && n >= K.MYSTERY_AT && n - ids.length < K.MYSTERY_AT) {
         state.revealSlot = dest.i;
         sfx('reveal');
         setHint(`THE MYSTERY IS ${cat.name}`);
       } else { sfx('place', ids.length); setHint(defaultHint()); }
-    } else { sfx('place', ids.length); setHint(defaultHint()); }
+    } else { sfx('place', ids.length); buzz('clear'); setHint(defaultHint()); }
     if (res.flipped >= 0) setTimeout(() => sfx('flip'), 120);
     render(before);
-    flyGhosts(ghosts, dest.i);
+    if (toPile) flyGhosts(ghosts, dest.i, res.gathered, opening);
+    advanceGuide(opening ? 'open' : toPile ? 'place' : 'move');
     afterMove();
   }
 
   function afterMove() {
+    if (K.isWon(state.s)) { win(); return; }
     saveNow();
     updateHud();
-    if (K.isWon(state.s)) {
-      state.complete = true;
-      store.remove(saveKey());
-      setTimeout(showDone, SEAL_MS + 250);
-      return;
-    }
+    refreshGuide();
     if (!K.usefulMoves(state.L, state.s).length) {
       const noSlot = state.s.slots.every((x) => x.cat !== -1);
       setHint(noSlot && state.slotLeft ? 'NO MOVES LEFT · TRY UNDO OR ADD A SLOT' : 'NO MOVES LEFT · TRY UNDO OR RESTART', true);
     }
   }
 
+  const canPlay = () => !state.paused && !state.complete && !!state.s;
+  const undosLeft = () => (isZen() ? Infinity : state.undoLeft);
+  const peeksLeft = () => (isZen() ? Infinity : state.peekLeft);
+
   function undo() {
-    if (state.complete || !state.history.length || state.undoLeft <= 0) {
-      if (!state.undoLeft) setHint('NO UNDOS LEFT', true);
-      return;
-    }
+    if (!canPlay() || !state.history.length) return;
+    if (undosLeft() <= 0) { setHint('NO UNDOS LEFT', true); return; }
     const before = capture();
     const h = state.history.pop();
-    const added = state.s.slots.length - state.baseSlots;
+    const open = state.s.slots.length;
     state.s = h.s;
-    while (state.s.slots.length < state.baseSlots + added) state.s.slots.push({ cat: -1, words: [] }); // extra slots stay
+    while (state.s.slots.length < open) state.s.slots.push({ cat: -1, words: [] }); // extra slots stay
     state.moves = h.moves;
-    state.undoLeft--; state.undosUsed++;
-    state.sel = null; state.sealing = {}; state.revealSlot = -1;
-    sfx('undo');
+    if (!isZen()) { state.undoLeft--; state.undosUsed++; }
+    Object.assign(state, { sel: null, sealing: {}, revealSlot: -1, hint: null });
+    sfx('undo'); buzz('undo');
     render(before);
     setHint(defaultHint());
-    saveNow(); updateHud();
+    saveNow(); refreshGuide();
   }
 
   function peek() {
-    if (state.complete || state.peeking || state.peekLeft <= 0) return;
-    state.peekLeft--;
+    if (!canPlay() || state.peeking || peeksLeft() <= 0) return;
+    if (!isZen()) state.peekLeft--;
     state.peeking = true;
-    sfx('peek');
-    const next = state.s.stock.slice().reverse().map((id) => (card(id).kind === 'cat' && card(id).cat >= 0 && state.L.cats[card(id).cat].mystery ? '? ? ?' : card(id).text));
+    state.sel = null;
+    sfx('peek'); buzz('hint');
+    const next = state.s.stock.slice().reverse().map((id) => (card(id).kind === 'cat' && state.L.cats[card(id).cat].mystery ? '? ? ?' : card(id).text));
     $('peekLine').textContent = next.length ? 'NEXT IN DECK · ' + next.join(' · ') : 'THE DECK IS EMPTY';
     $('peekLine').hidden = false;
-    render(); updateHud();
-    setTimeout(() => { state.peeking = false; $('peekLine').hidden = true; render(); }, PEEK_MS);
+    render(capture());
+    const { L } = state;
+    setTimeout(() => {
+      if (state.L !== L || !state.peeking) return; // another level was loaded meanwhile
+      state.peeking = false;
+      $('peekLine').hidden = true;
+      render(capture());
+    }, PEEK_MS);
     saveNow();
   }
 
   function addSlot() {
-    if (state.complete || state.slotLeft <= 0) return;
+    if (!canPlay() || state.slotLeft <= 0) return;
     state.slotLeft--;
     state.s.slots.push({ cat: -1, words: [] });
-    sfx('open');
-    render(); updateHud();
+    sfx('open'); buzz('clear');
+    render();
     setHint('ONE MORE SLOT FOR THIS LEVEL');
     saveNow();
   }
 
   // ---------- Hints ----------
   function showHint() {
-    if (state.complete || performance.now() < state.hintRest) return;
+    if (!canPlay() || performance.now() < state.hintRest) return;
     state.hintRest = performance.now() + HINT_REST_MS;
     $('hintBtn').classList.add('cooling');
     setTimeout(() => $('hintBtn').classList.remove('cooling'), HINT_REST_MS);
@@ -312,14 +377,13 @@
       m = all.find((x) => x.safe) || all[0];
     }
     if (!m) { setHint('NO MOVES LEFT · TRY UNDO OR RESTART', true); return; }
-    sfx('hint');
+    sfx('hint'); buzz('hint');
     if (m.pool) {
       state.hint = { stock: true, ids: [] };
       setHint('TURN THE DECK · WHAT YOU NEED IS IN THERE');
     } else {
       state.hint = { ids: m.ids, slot: m.dest.t === 'slot' ? m.dest.i : -1, col: m.dest.t === 'col' ? m.dest.i : -1 };
-      const c = card(m.ids[0]);
-      setHint(m.dest.t === 'col' ? 'MOVE THESE TO UNCOVER A CARD' : c.kind === 'cat' ? 'OPEN A PILE WITH THIS CATEGORY' : 'THIS ONE BELONGS HERE');
+      setHint(m.dest.t === 'col' ? 'MOVE THESE TO UNCOVER A CARD' : card(m.ids[0]).kind === 'cat' ? 'OPEN A PILE WITH THIS CATEGORY' : 'THIS ONE BELONGS HERE');
     }
     state.sel = null;
     render();
@@ -327,7 +391,46 @@
     setTimeout(() => { if (state.hint === h) { state.hint = null; render(); } }, HINT_MS);
   }
 
-  // ---------- HUD ----------
+  // ---------- Guided intro ----------
+  // Three short steps on a real deal. Each step lights up one good move.
+  function startGuide() {
+    if (!canPlay()) return;
+    state.guide = state.s.slots.some((x) => x.cat !== -1) ? 2 : 1;
+    refreshGuide();
+  }
+  function refreshGuide() {
+    const g = state.guide;
+    if (!g) return;
+    const move = guideMove();
+    const open = state.s.slots.find((x) => x.cat !== -1);
+    const pile = open ? (state.L.cats[open.cat].mystery && open.words.length < K.MYSTERY_AT ? 'its mystery pile' : titleCase(state.L.cats[open.cat].name)) : 'its pile';
+    const [title, text] = [
+      ['1 · Open a pile', move.ids.length ? 'Tap the glowing card with the colored band, then tap an empty slot above it.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
+      ['2 · Bring a word home', move.ids.length ? 'This word belongs to an open pile. Tap it, then tap the pile. Tapping it twice works too.' : `Tap the deck and look for a word that belongs to ${pile}.`],
+      ['3 · Uncover the rest', 'Moving a word turns over the card beneath it. Words of one kind can also stack in a column. Fill a pile to gather it and free its slot.'],
+    ][g - 1];
+    $('guideTitle').textContent = title;
+    $('guideText').textContent = text;
+    $('guideSkip').textContent = g === 3 ? 'GOT IT' : 'SKIP';
+    $('guide').hidden = false;
+    renderGlow();
+  }
+  // The move the current step points at.
+  function guideMove() {
+    const moves = K.usefulMoves(state.L, state.s).filter((m) => m.dest.t === 'slot' && !m.pool);
+    const m = state.guide === 1 ? moves.find((x) => card(x.ids[0]).kind === 'cat') : state.guide === 2 ? moves.find((x) => x.safe) : null;
+    if (m) return { ids: m.ids, slot: m.dest.i, col: -1 };
+    return { ids: [], slot: -1, col: -1, stock: state.guide < 3 };
+  }
+  function advanceGuide(did) {
+    if (state.guide === 1 && did === 'open') state.guide = 2;
+    else if (state.guide === 2 && did === 'place') state.guide = 3;
+    else if (state.guide === 3 && did !== 'open') finishGuide();
+  }
+  function hideGuide() { state.guide = 0; $('guide').hidden = true; }
+  function finishGuide() { hideGuide(); store.set('guideSeen', true); if (state.s) renderGlow(); }
+
+  // ---------- Header and messages ----------
   const hintEl = $('hint');
   let hintTimer = 0;
   function setHint(text, flash) {
@@ -337,507 +440,620 @@
     if (flash) hintTimer = setTimeout(() => hintEl.classList.remove('flash'), 1600);
   }
   function defaultHint() {
-    const s = state.s;
-    if (!s) return '';
-    if (state.mode === 'level' && state.level === 1 && s.placed === 0) return 'START BY PUTTING A CATEGORY CARD ON A SLOT';
+    if (state.mode === 'challenge' && state.level === 1 && state.s.placed === 0) return 'PUT A CATEGORY CARD ON AN EMPTY SLOT';
     return 'TAP A WORD · THEN TAP WHERE IT BELONGS';
   }
+  function levelLabel() {
+    if (state.mode === 'daily') return `DAILY DECK · ${prettyDay(state.day).toUpperCase()}`;
+    if (state.mode === 'practice') return `${state.tier.toUpperCase()} · DEAL ${state.level}`;
+    return `${isZen() ? 'ZEN' : 'LEVEL'} ${state.level}`;
+  }
+  const percent = () => Math.round((state.s.placed / state.L.cards.length) * 100);
+
+  // A tool's badge: what's left, with banked extras shown as "2+1".
+  function toolCount(id, name, left, base) {
+    const extra = left === Infinity ? 0 : Math.max(0, left - base);
+    const b = $(id + 'Count');
+    b.textContent = left === Infinity ? '∞' : extra ? `${base}+${extra}` : left;
+    b.classList.toggle('extra', extra > 0);
+    $(id + 'Btn').setAttribute('aria-label', `${name} (${left === Infinity ? 'unlimited' : `${left} left${extra ? `, including ${extra} extra` : ''}`})`);
+  }
   function updateHud() {
-    const s = state.s, L = state.L;
-    $('sub').textContent = state.mode === 'daily' ? `DAILY DECK · ${prettyDay(state.day)}` : `LEVEL ${state.level}`;
-    const pct = Math.round((s.placed / L.cards.length) * 100);
+    const { s, L } = state;
+    $('sub').textContent = levelLabel();
+    const pct = percent();
     $('barFill').style.width = pct + '%';
+    $('bar').setAttribute('aria-valuenow', pct);
     $('pct').textContent = pct + '%';
-    const left = s.done.filter((d) => !d).length;
-    $('infoTop').textContent = left ? `${left} OF ${L.cats.length} KINDS TO GATHER` : 'ALL GATHERED';
-    const mystery = L.cats.some((c, i) => c.mystery && !s.done[i]);
-    $('infoLine').textContent = settings.showMoves ? `${state.moves} moves · par ${L.par}` : mystery ? 'One is a mystery' : 'Take your time';
-    $('undoCount').textContent = state.undoLeft;
-    $('peekCount').textContent = state.peekLeft;
-    $('slotCount').textContent = state.slotLeft;
-    $('undoBtn').disabled = !state.undoLeft || !state.history.length;
-    $('peekBtn').disabled = !state.peekLeft;
-    $('slotBtn').disabled = !state.slotLeft;
+    const done = s.done.filter(Boolean).length;
+    $('infoTop').textContent = done === L.cats.length ? 'ALL GATHERED' : `${done} OF ${L.cats.length} GATHERED`;
+    // One small card per category; it fills with its color once gathered.
+    const order = s.done.map((d, i) => [d, i]).sort((a, b) => b[0] - a[0]);
+    $('kin').innerHTML = order.map(([d, i]) => (d ? `<i class="on" style="${bandVars(i)}"></i>` : '<i></i>')).join('');
+    const hiddenLeft = L.cats.filter((c, i) => c.mystery && !s.done[i]).length;
+    $('infoLine').textContent = settings.showMoves ? (isZen() ? plural(state.moves, 'move') : `${plural(state.moves, 'move')} · par ${L.par}`)
+      : hiddenLeft > 1 ? `${hiddenLeft} are mysteries` : hiddenLeft ? 'One is a mystery' : 'Take your time';
+    toolCount('undo', 'Undo the last move', undosLeft(), UNDOS);
+    toolCount('peek', 'Peek at the hidden cards', peeksLeft(), PEEKS);
+    toolCount('slot', 'Open one more category slot', state.slotLeft, EXTRA_SLOTS);
+    $('undoBtn').disabled = state.complete || undosLeft() <= 0 || !state.history.length;
+    $('peekBtn').disabled = state.complete || peeksLeft() <= 0 || state.peeking;
+    $('slotBtn').disabled = state.complete || !state.slotLeft;
+    $('hintBtn').disabled = state.complete;
   }
-
-  // ---------- Layout ----------
-  const stage = $('stage');
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  let dims = null;
-  // Cards keep real playing-card proportions (about 1.32 tall to 1 wide) on a
-  // grid at least five cards wide, so a level with fewer columns doesn't get
-  // stretched cards. If the board is too tall, every card shrinks together.
-  const ASPECT = 1.32;
-  function layout() {
-    const s = state.s;
-    if (!s) return;
-    const W = stage.clientWidth, H = stage.clientHeight;
-    const nc = s.cols.length, ns = s.slots.length;
-    const units = Math.max(5, nc, ns);
-    const g = W < 400 ? 6 : 8;
-    const gap = H < 600 ? 12 : 16;
-    let cw = Math.min(104, (W - g * (units - 1)) / units);
-    // Tallest column: face-down cards, then face-up ones, plus room to grow by two.
-    let maxD = 0, maxU = 0;
-    s.cols.forEach((c, i) => { maxD = Math.max(maxD, s.down[i]); maxU = Math.max(maxU, c.length - s.down[i]); });
-    const D = 0.2, U = 0.24;
-    const fitCh = (H - 2 * gap) / (2 + 1 + D * maxD + U * (Math.max(1, maxU) - 1 + 2));
-    let ch = Math.min(cw * ASPECT, fitCh);
-    ch = Math.max(ch, 70);
-    cw = ch / ASPECT;
-    const dOff = Math.max(9, ch * D), uOff = Math.max(22, ch * U);
-    dims = { cw, ch, dOff, uOff };
-    const st = stage.style;
-    st.setProperty('--gap', gap + 'px');
-    st.setProperty('--cg', g + 'px');
-    st.setProperty('--cw', cw + 'px');
-    st.setProperty('--ch', ch + 'px');
-    st.setProperty('--uOff', uOff + 'px');
-    st.setProperty('--dOff', dOff + 'px');
-    st.setProperty('--bfs', clamp(cw / 9, 7.5, 10.5) + 'px');
-    st.setProperty('--bls', (cw < 76 ? 0.06 : 0.12) + 'em');
-  }
-  // Big enough to read, small enough that the longest word on the card fits
-  // on one line (multi-word names can wrap at their spaces).
-  function fontFor(text) {
-    const base = clamp(dims.cw / 5, 11, 18);
-    const longest = Math.max(...text.split(' ').map((w) => w.length));
-    const fits = (dims.cw - 10) / (longest * 0.8);
-    return Math.max(8.5, Math.min(base, fits));
-  }
-
 
   // ---------- Drawing ----------
+  const stage = $('stage');
+  let dims = null;
+  function layout() {
+    const { s, L } = state;
+    dims = F.boardSize({ w: stage.clientWidth, h: stage.clientHeight, cols: s.cols.length, slots: s.slots.length, down: Math.max(...L.state.down), large: isLarge() });
+    const px = { cw: dims.cw, ch: dims.ch, cg: dims.cg, sw: dims.sw, sh: dims.sh, sg: dims.sg, gap: dims.gap, gridW: dims.gridW };
+    for (const [k, v] of Object.entries(px)) stage.style.setProperty('--' + k, v.toFixed(2) + 'px');
+    stage.classList.toggle('small', dims.cw < 84);
+  }
+
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  function catLabel(ci) {
-    const c = state.L.cats[ci];
-    return c.mystery ? '? ? ?' : c.name;
+  const isHidden = (ci) => state.L.cats[ci].mystery && !state.s.slots.some((x) => x.cat === ci && x.words.length >= K.MYSTERY_AT) && !state.s.done[ci];
+  function bandVars(ci, hidden) {
+    const b = hidden ? T.mysteryBand(settings.look, isDark()) : T.band(settings.look, isDark(), settings.contrast, state.L.cats[ci].tone);
+    return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
   }
-  function cardHtml(id, opts) {
+  const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
+  const wordFit = (text) => F.fitWord(text, dims.cw - 6, dims.label);
+  // The lettering on a covered card, sized for the strip that sticks out. Only Peek shows a covered category.
+  const stripFit = (c) => (c.kind === 'word' ? wordFit(c.text) : F.fitName(state.L.cats[c.cat].mystery ? '? ? ?' : c.text, dims.cw - 6, 42, F.MIN_LABEL + 1));
+
+  // strip: how much of a covered card shows. y: its place in the column.
+  function cardHtml(id, { down, top, y = 0, strip, style = '' }) {
     const c = card(id);
-    const sel = state.sel && state.sel.ids.includes(id);
-    const hinted = state.hint && state.hint.ids.includes(id);
-    const cls = ['kcard', c.kind];
-    if (opts.top) cls.push('is-top');
-    if (sel) cls.push('sel');
-    if (hinted) cls.push('hinted');
-    const style = [`top:${opts.y || 0}px`];
-    if (opts.style) style.push(opts.style);
-    if (opts.down) {
-      if (!state.peeking) return `<div class="kcard down" data-id="${id}" style="${style.join(';')}" aria-label="Face-down card"></div>`;
-      cls.push('down', 'peeking');
-    }
+    const at = `top:${y.toFixed(1)}px;${strip ? `--strip:${strip.toFixed(1)}px;` : ''}${style}`;
+    if (down && !state.peeking) return `<div class="kcard down" data-id="${id}" style="${at}" role="img" aria-label="Face-down card"></div>`;
+    const picked = state.sel && state.sel.ids.includes(id);
+    const cls = ['kcard', c.kind, top && 'is-top', picked && 'sel', down && 'peeking'].filter(Boolean).join(' ');
+    const tag = down ? 'div' : 'button', aria = picked ? ', picked up' : '';
     if (c.kind === 'cat') {
-      const cat = state.L.cats[c.cat];
-      if (cat.mystery) cls.push('mystery');
-      style.push(`--c:${cat.color.bg}`, `--ci:${cat.color.ink}`);
-      const label = catLabel(c.cat);
-      return `<button class="${cls.join(' ')}" data-id="${id}" style="${style.join(';')}" aria-label="Category card: ${esc(cat.mystery ? 'mystery' : label)}${sel ? ', picked up' : ''}"><span class="band">${esc(label)}</span><span class="kind">CATEGORY</span></button>`;
+      const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : c.text, n = state.L.need[c.cat];
+      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 12, dims.ch * 0.58, dims.label + 1);
+      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="band">${label(fit, 'name')}</span><span class="foot"><b>${n}</b>${dims.cw >= 78 ? ' WORDS' : ''}</span></${tag}>`;
     }
-    style.push(`--fs:${fontFor(c.text).toFixed(1)}px`);
-    return `<button class="${cls.join(' ')}" data-id="${id}" style="${style.join(';')}" aria-label="${esc(c.text)}${sel ? ', picked up' : ''}"><span class="w">${esc(c.text)}</span></button>`;
+    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(c.text)}${aria}">${label(wordFit(c.text), 'w')}<i class="mark"></i></${tag}>`;
   }
 
-  function render(before) {
-    const s = state.s, L = state.L;
-    layout();
-    // Deck
-    const stock = $('stock');
-    stock.classList.toggle('empty', !s.stock.length);
-    stock.classList.toggle('thin', s.stock.length > 0 && s.stock.length < 3);
-    stock.classList.toggle('hinted', !!(state.hint && state.hint.stock));
-    $('stockCount').textContent = s.stock.length;
-    $('stockCount').hidden = !s.stock.length;
-    stock.querySelector('.back-art').innerHTML = s.stock.length
-      ? '<svg viewBox="0 0 40 24" width="40" height="24"><path d="M0 18 C 8 10 14 10 20 15 C 26 20 32 18 40 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="6" r="4" fill="#eba65d"/></svg>'
-      : s.waste.length ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>' : '';
-    stock.setAttribute('aria-label', s.stock.length ? `Deck, ${s.stock.length} cards. Turn one over.` : s.waste.length ? 'Turn the deck back over' : 'Deck is empty');
+  function renderDeck() {
+    const { stock: deck, waste: w } = state.s;
+    const el = $('stock');
+    el.classList.toggle('empty', !deck.length);
+    el.classList.toggle('spent', !deck.length && !w.length);
+    // The deck is as thick as the cards left in it.
+    const layers = Math.min(6, Math.ceil(deck.length / 3));
+    el.style.setProperty('--thick', Array.from({ length: layers }, (_, i) => `0 ${(i + 1) * 1.5}px 0 ${i % 2 ? 'var(--face-line)' : 'var(--edge)'}`).concat(`0 ${layers * 1.5 + 7}px 16px var(--shade)`).join(','));
+    $('stockCount').textContent = deck.length;
+    $('stockCount').hidden = !deck.length;
+    el.setAttribute('aria-label', deck.length ? `Deck, ${plural(deck.length, 'card')}. Turn one over.` : w.length ? 'Turn the deck back over' : 'The deck is empty');
+    // The turned-over pile: its top card, with the one under it peeking out.
+    $('waste').innerHTML = (w.length > 1 ? cardHtml(w[w.length - 2], { top: true, style: 'width:var(--cw);' }) : '')
+      + (w.length ? cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);left:${w.length > 1 ? dims.sg + 5 : 0}px;` }) : '');
+    const under = $('waste').children.length > 1 && $('waste').firstElementChild;
+    if (under) { under.classList.add('under'); under.tabIndex = -1; under.setAttribute('aria-hidden', 'true'); }
+  }
 
-    // Waste: the top card, with the one under it peeking out
-    const w = s.waste;
-    let wh = '';
-    if (w.length > 1) wh += cardHtml(w[w.length - 2], { style: 'width:var(--cw);right:auto;filter:brightness(0.97)' });
-    if (w.length) wh += cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);right:auto;left:${w.length > 1 ? 16 : 0}px` });
-    $('waste').innerHTML = wh;
-
-    // Slots
-    const now = performance.now();
+  function renderSlots() {
+    const { s, L, sel } = state, now = performance.now();
+    const { sw, sh } = dims;
     $('slots').innerHTML = s.slots.map((slot, i) => {
       const seal = state.sealing[i];
       if (seal && now < seal.until) {
-        const cat = L.cats[seal.cat];
-        return `<button class="slot sealed" data-slot="${i}" style="--c:${cat.color.bg};--ci:${cat.color.ink}" aria-label="${esc(cat.name)} gathered"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><p>${esc(cat.name)}</p></button>`;
+        const { name } = L.cats[seal.cat];
+        return `<button class="slot sealed" data-slot="${i}" style="${bandVars(seal.cat)}" aria-label="${esc(name)} gathered"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>${label(F.fitName(name, sw - 12, sh * 0.6, dims.label), 'name')}</button>`;
       }
-      const canTake = state.sel && !K.placeError(L, s, state.sel.ids, { t: 'slot', i }) && card(state.sel.ids[0]).kind === 'cat';
-      const hinted = state.hint && state.hint.slot === i;
       if (slot.cat === -1) {
-        return `<button class="slot empty${canTake ? ' target' : ''}${hinted ? ' hinted' : ''}" data-slot="${i}" aria-label="Empty slot. Put a category card here."><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg><p>CATEGORY</p></button>`;
+        const takes = sel && card(sel.ids[0]).kind === 'cat';
+        return `<button class="slot empty${takes ? ' target' : ''}" data-slot="${i}" aria-label="Empty slot. Put a category card here."><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg>${sw >= 78 ? '<p>CATEGORY</p>' : ''}</button>`;
       }
-      const cat = L.cats[slot.cat];
-      const hidden = cat.mystery && slot.words.length < K.MYSTERY_AT;
+      const { name } = L.cats[slot.cat], hidden = isHidden(slot.cat);
       const n = slot.words.length, need = L.need[slot.cat];
       const last = n ? card(slot.words[n - 1]).text : '';
-      const cls = ['slot'];
-      if (hidden) cls.push('mystery');
-      if (hinted) cls.push('hinted');
-      if (state.revealSlot === i) cls.push('reveal');
-      const depth = Math.min(3, n);
-      return `<button class="${cls.join(' ')}" data-slot="${i}" style="--c:${cat.color.bg};--ci:${cat.color.ink};--depth:${depth}" aria-label="${esc(hidden ? 'Mystery pile' : cat.name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}"><span class="n">${n}/${need}</span><span class="band">${esc(hidden ? '? ? ?' : cat.name)}</span><span class="last" style="--fs:${fontFor(last || 'x').toFixed(1)}px">${esc(last)}</span></button>`;
+      const cls = ['slot', 'open', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
+      const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
+      return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
+        + `<span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 10, sh * 0.5 - 4, dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, Math.min(dims.label, 15)), 'w') : ''}</span>${foot}</button>`;
     }).join('');
+  }
 
-    // Columns
+  function renderCols() {
+    const { s, sel } = state;
     $('cols').innerHTML = s.cols.map((col, i) => {
+      const d = s.down[i];
+      // How much of each covered card shows: enough for its word.
+      const want = [], least = [];
+      col.slice(0, -1).forEach((id, k) => {
+        const c = card(id), hidden = k < d && !state.peeking;
+        const fit = hidden ? null : stripFit(c);
+        const text = fit ? fit.lines.length * fit.size * 1.04 : 0;
+        want.push(hidden ? dims.dOff : Math.max(k < d ? 0 : dims.uOff, text + 7));
+        least.push(hidden ? 5 : text + 2);
+      });
+      const strips = F.squeeze(want, least, d, dims.colH - dims.ch);
       let y = 0, h = '';
       col.forEach((id, k) => {
-        if (k > 0) y += k - 1 < s.down[i] ? dims.dOff : dims.uOff;
-        h += cardHtml(id, { y, down: k < s.down[i], top: k === col.length - 1 });
+        h += cardHtml(id, { y, down: k < d, top: k === col.length - 1, strip: strips[k] });
+        y += strips[k] || 0;
       });
-      const target = !col.length && state.sel && !(state.sel.src.t === 'col' && state.sel.src.i === i);
-      const hinted = state.hint && state.hint.col === i;
-      return `<div class="col${target ? ' target' : ''}${hinted ? ' hinted' : ''}" data-col="${i}">${col.length ? '' : '<div class="col-empty"></div>'}${h}</div>`;
+      const target = !col.length && sel && !(sel.src.t === 'col' && sel.src.i === i);
+      return `<div class="col${target ? ' target' : ''}" data-col="${i}">${col.length ? '' : '<button class="col-empty" aria-label="Empty column"></button>'}${h}</div>`;
     }).join('');
+  }
 
+  // Light up the current hint, or the card the guide points at.
+  function renderGlow() {
+    const h = state.hint || (state.guide ? guideMove() : null);
+    stage.querySelectorAll('.hinted').forEach((el) => el.classList.remove('hinted'));
+    if (!h || state.sel && !state.hint && !state.guide) return;
+    h.ids.forEach((id) => { const el = cardEl(id); if (el && !el.classList.contains('sel')) el.classList.add('hinted'); });
+    if (h.slot >= 0 && slotEl(h.slot)) slotEl(h.slot).classList.add('hinted');
+    if (h.col >= 0) { const c = stage.querySelector(`[data-col="${h.col}"]`); (c.querySelector('.is-top') || c.querySelector('.col-empty')).classList.add('hinted'); }
+    if (h.stock) $('stock').classList.add('hinted');
+  }
+
+  function render(before) {
+    if (!state.s) return;
+    // Drawing replaces the cards, so put keyboard focus back where it was.
+    const held = stage.contains(document.activeElement) ? document.activeElement : null;
+    const spot = held && { id: held.dataset.id, slot: held.dataset.slot, col: held.closest('.col') && held.closest('.col').dataset.col, waste: !!held.closest('#waste') };
+    layout();
+    renderDeck();
+    renderSlots();
+    renderCols();
+    renderGlow();
     updateHud();
+    if (spot && !held.isConnected) {
+      const back = (spot.id && cardEl(spot.id)) || (spot.slot && slotEl(spot.slot)) || (spot.col && stage.querySelector(`[data-col="${spot.col}"] .is-top, [data-col="${spot.col}"] .col-empty`)) || (spot.waste && $('waste').lastElementChild) || $('stock');
+      back.focus({ preventScroll: true });
+    }
     if (before) animateFrom(before);
   }
 
+  // ---------- Movement ----------
+  const EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
   const cardEl = (id) => stage.querySelector(`[data-id="${id}"]`);
+  const slotEl = (i) => stage.querySelector(`[data-slot="${i}"]`);
+  const move = (el, frames, opts) => (reduceMotion.matches || !el ? null : el.animate(frames, opts));
+
   // Where every card is now, so the next render can slide them from there.
   function capture() {
     const m = new Map();
-    stage.querySelectorAll('[data-id]').forEach((el) => m.set(el.dataset.id, el.getBoundingClientRect()));
-    m.set('stock', $('stock').getBoundingClientRect());
+    stage.querySelectorAll('[data-id]').forEach((el) => m.set(el.dataset.id, { rect: el.getBoundingClientRect(), down: el.classList.contains('down') }));
+    m.set('stock', { rect: $('stock').getBoundingClientRect(), down: true });
     return m;
   }
+  // Turn a card face up as it travels from dx, dy: its back shows for the first half.
+  function flip(el, dx, dy, lift, opts) {
+    const p = (k) => `translate(${(dx * k).toFixed(1)}px, ${(dy * k - (k === 0.5 ? lift : 0)).toFixed(1)}px) perspective(640px)`;
+    const a = move(el, [
+      { transform: `${p(1)} rotateY(0deg)`, zIndex: 40, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+      { transform: `${p(0.5)} rotateY(88deg) scale(1.04)`, zIndex: 40, offset: 0.48 },
+      { transform: `${p(0.5)} rotateY(-88deg) scale(1.04)`, zIndex: 40, offset: 0.481, easing: 'cubic-bezier(0.1, 0.5, 0.3, 1)' },
+      { transform: 'translate(0px, 0px) perspective(640px) rotateY(0deg)', zIndex: 40 },
+    ], { fill: 'backwards', ...opts });
+    if (!a) return;
+    const cover = document.createElement('i');
+    cover.className = 'cover';
+    el.append(cover);
+    cover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.48 }, { opacity: 0, offset: 0.481 }, { opacity: 0 }], { fill: 'both', ...opts });
+    a.onfinish = a.oncancel = () => cover.remove();
+  }
   function animateFrom(before) {
-    const ease = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
+    if (reduceMotion.matches) return;
     stage.querySelectorAll('[data-id]').forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const was = before.get(el.dataset.id);
+      const r = el.getBoundingClientRect(), was = before.get(el.dataset.id);
       if (was) {
-        const dx = was.left - r.left, dy = was.top - r.top;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-          el.animate([{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 40 }, { transform: 'none', zIndex: 40 }], { duration: 300, easing: ease });
+        const dx = was.rect.left - r.left, dy = was.rect.top - r.top;
+        if (was.down && !el.classList.contains('down') && !el.classList.contains('peeking')) flip(el, dx, dy, 10, { duration: 420, delay: 90 });
+        else if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          const far = Math.min(1, Math.hypot(dx, dy) / 260);
+          move(el, [{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 40 }, { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 12 * far}px) rotate(${(-dx * 0.012).toFixed(2)}deg)`, zIndex: 40, offset: 0.5 }, { transform: 'none', zIndex: 40 }], { duration: 300 + 80 * far, easing: EASE });
         }
-      } else if (el.closest('#waste')) {
-        const st = before.get('stock');
-        el.animate([{ transform: `translate(${st.left - r.left}px, ${st.top - r.top}px) rotateY(90deg)` }, { transform: 'none' }], { duration: 320, easing: ease });
-      } else {
-        el.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
-      }
+      } else if (el.closest('#waste') && !el.classList.contains('under')) {
+        const st = before.get('stock').rect;
+        flip(el, st.left - r.left, st.top - r.top, 14, { duration: 380 });
+      } else move(el, [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
     });
   }
-  function flyGhosts(ghosts, slotIndex) {
-    const target = document.querySelector(`.slot[data-slot="${slotIndex}"]`);
-    if (!target) return;
-    const t = target.getBoundingClientRect();
-    ghosts.forEach((g, k) => {
-      const n = g.node;
+  // Words arc over to their pile and settle on it.
+  function flyGhosts(ghosts, i, gathered, opening) {
+    const target = slotEl(i);
+    if (!target || reduceMotion.matches) return;
+    const t = target.getBoundingClientRect(), box = stage.getBoundingClientRect();
+    const time = 400 + (ghosts.length - 1) * 55;
+    ghosts.forEach(({ node: n, rect }, k) => {
       n.classList.remove('sel', 'hinted');
-      n.classList.add('flyer');
-      Object.assign(n.style, { left: g.rect.left + 'px', top: g.rect.top + 'px', width: g.rect.width + 'px', height: g.rect.height + 'px', right: 'auto' });
-      // Card variables live on the stage; copy them so the copy looks the same.
-      for (const v of ['--ch', '--uOff', '--bfs']) n.style.setProperty(v, stage.style.getPropertyValue(v));
-      document.body.appendChild(n);
-      const dx = t.left + t.width / 2 - (g.rect.left + g.rect.width / 2);
-      const dy = t.top + t.height * 0.55 - (g.rect.top + g.rect.height / 2);
-      const a = n.animate([
+      n.classList.add('flyer', 'is-top');
+      n.removeAttribute('data-id');
+      n.inert = true;
+      Object.assign(n.style, { left: rect.left - box.left + 'px', top: rect.top - box.top + 'px', width: rect.width + 'px', zIndex: 60 + k });
+      stage.append(n);
+      const dx = t.left + t.width / 2 - (rect.left + rect.width / 2);
+      const dy = t.top + t.height * (opening ? 0.5 : 0.62) - (rect.top + rect.height / 2);
+      const s = opening ? 0.94 : 0.62, tilt = Math.max(-7, Math.min(7, dx * 0.04));
+      n.animate([
         { transform: 'none', opacity: 1 },
-        { transform: `translate(${dx}px, ${dy}px) scale(0.55)`, opacity: 0.0 },
-      ], { duration: 380 + k * 60, easing: 'cubic-bezier(0.4, 0.1, 0.2, 1)', fill: 'forwards' });
-      a.onfinish = () => n.remove();
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.55 - 26}px) rotate(${tilt}deg) scale(1.05)`, opacity: 1, offset: 0.42 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 1, offset: 0.88 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0 },
+      ], { duration: 400, delay: k * 55, easing: 'cubic-bezier(0.45, 0.1, 0.25, 1)', fill: 'both' }).onfinish = () => n.remove();
     });
+    const landed = time * 0.8;
+    if (opening || gathered >= 0) move(target, [{ opacity: opening ? 0 : 1 }, { opacity: 1 }], { duration: 120, delay: landed, fill: 'backwards' });
+    move(target.querySelector('.last .w'), [{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: landed, fill: 'backwards' });
+    move(target, [{ transform: 'none' }, { transform: 'scale(1.045)' }, { transform: 'none' }], { duration: 260, delay: landed, easing: 'ease-out' });
+    if (gathered >= 0) {
+      const at = $('card').getBoundingClientRect(), color = T.band(settings.look, isDark(), settings.contrast, state.L.cats[gathered].tone).line;
+      setTimeout(() => fx.puff(t.left + t.width / 2 - at.left, t.top + t.height / 2 - at.top, color), landed);
+    }
+  }
+  // The start of a level: cards slide out of the deck one by one and the top ones turn over.
+  function dealIn() {
+    if (!state.fresh) return;
+    state.fresh = false;
+    if (reduceMotion.matches) return;
+    const st = $('stock').getBoundingClientRect();
+    const rows = [];
+    document.querySelectorAll('#cols .col').forEach((c, i) => c.querySelectorAll('.kcard').forEach((el, k) => rows.push([k, i, el])));
+    rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, , el], n) => {
+      const r = el.getBoundingClientRect(), dx = st.left - r.left, dy = st.top - r.top, opts = { duration: 430, delay: 60 + n * 34 };
+      if (el.classList.contains('down')) move(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: `translate(${dx * 0.4}px, ${dy * 0.4}px) rotate(${(-dx * 0.015).toFixed(2)}deg)`, offset: 0.5 }, { transform: 'none' }], { ...opts, easing: EASE, fill: 'backwards' });
+      else flip(el, dx, dy, 8, opts);
+    });
+    stage.classList.add('dealing');
+    setTimeout(() => stage.classList.remove('dealing'), 500 + rows.length * 34);
+    sfx('deal', rows.length);
   }
   function shake(els) {
-    els.filter(Boolean).forEach((el) => {
-      el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-      setTimeout(() => el.classList.remove('shake'), 400);
-    });
+    els.filter(Boolean).forEach((el) => move(el, [0, -6, 5, -3, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 380, easing: 'ease' }));
   }
 
   // ---------- Input ----------
+  // On iPhone the haptic tick needs the tap to land on a hidden label over the table (see shared.js),
+  // so look underneath it for the card.
+  function tapped(e) {
+    if (!e.target.closest('label[data-haptic-tick]')) return e.target;
+    return document.elementsFromPoint(e.clientX, e.clientY).find((el) => stage.contains(el) && !el.closest('label[data-haptic-tick]')) || stage;
+  }
   stage.addEventListener('click', (e) => {
-    if (state.paused || state.complete || !state.s) return;
-    initAudio();
-    const t = e.target;
+    if (!canPlay()) return;
+    Sound.wake();
+    const t = tapped(e);
     let el;
     if (t.closest('#stock')) onStock();
-    else if (t.closest('#waste .kcard.is-top')) onWaste();
+    else if (t.closest('#waste .kcard:not(.under)')) onWaste();
     else if ((el = t.closest('.slot'))) onSlot(+el.dataset.slot);
     else if ((el = t.closest('.col'))) { const c = t.closest('[data-id]'); onCol(+el.dataset.col, c ? +c.dataset.id : null); }
     else clearSel();
   });
 
-  // ---------- Result ----------
+  // ---------- Level cleared ----------
   const TITLES = ['Every word is home.', 'All kin, gathered.', 'A tidy table.', 'Nothing left astray.', 'Well sorted.'];
-  const STAR = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.7 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7 6.2 20.1l1.5-6.5-5-4.4 6.6-.6z"/></svg>';
-  function starsFor() {
-    const par = state.L.par;
-    if (state.moves <= par + 2 && state.misses <= 1 && state.slotLeft === EXTRA_SLOTS) return 3;
-    if (state.moves <= Math.ceil(par * 1.35) + 3 && state.misses <= 4) return 2;
-    return 1;
-  }
-  function showDone() {
-    const L = state.L;
-    const stars = starsFor();
-    const n = state.mode === 'daily' ? 0 : state.level;
-    $('doneEyebrow').textContent = state.mode === 'daily' ? `DAILY DECK · ${prettyDay(state.day)} · GATHERED` : `LEVEL ${n} · GATHERED`;
-    $('doneTitle').textContent = TITLES[(state.level + state.moves) % TITLES.length];
-    const myst = L.cats.find((c) => c.mystery);
-    $('doneText').innerHTML = myst ? `The mystery was <i>${esc(titleCase(myst.name))}</i>.` : `${L.cats.length} kinds, ${L.cards.length} cards.`;
-    $('gathered').innerHTML = L.cats.map((c) => `<div style="--c:${c.color.bg};--ci:${c.color.ink}"><b>${esc(c.name)}</b><p>${c.words.map((w) => esc(titleCase(w))).join(' · ')}</p></div>`).join('');
-    $('stars').innerHTML = [0, 1, 2].map((i) => STAR.replace('<svg', `<svg class="${i < stars ? '' : 'off'}"`)).join('');
-    $('stars').setAttribute('aria-label', `${stars} of 3 stars`);
-    const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 'S'}`;
-    $('doneStats').textContent = [plural(state.moves, 'MOVE'), plural(state.misses, 'MISS').replace('MISSS', 'MISSES'), plural(state.undosUsed, 'UNDO')].join(' · ');
-    $('nextBtn').textContent = state.mode === 'daily' ? 'BACK TO LEVELS' : 'NEXT LEVEL';
-    if (state.mode === 'daily') store.set('kindred.dailyDone', { day: state.day, stars });
-    else {
-      store.set('kindred.level', state.level + 1);
-      const best = store.get('kindred.stars', {});
-      best[state.level] = Math.max(best[state.level] || 0, stars);
-      store.set('kindred.stars', best);
+  const STAR = '<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M12 2.500l2.700 6.100 6.600.600-5 4.400 1.500 6.500L12 16.700 6.200 20.100l1.500-6.500-5-4.400 6.600-.600z"/></svg>';
+  let doneTimer = 0;
+
+  function win() {
+    state.complete = true;
+    hideGuide();
+    if (state.mode !== 'daily') store.set('guideSeen', true);
+    store.remove(saveKey());
+    // Settled now, so closing the app during the celebration still lands on the next level.
+    const stars = isZen() ? 0 : R.starsFor({ par: state.L.par, moves: state.moves, misses: state.misses, usedSlot: state.slotLeft < EXTRA_SLOTS });
+    let result = null, streakDays = 0;
+    const keepBest = (key, at) => { const all = S.object(store.get(key, {})); store.set(key, { ...all, [at]: Math.max(all[at] || 0, stars) }); };
+    if (state.mode === 'daily') {
+      const days = Kit.completedDates([...completedDays(), state.day]);
+      store.set('daily.v1.completed', days);
+      keepBest('daily.v1.stars', state.day);
+      streakDays = Kit.dailyStats(days).current;
+    } else {
+      store.set(run() + 'level', state.level + 1);
+      if (hasRewards()) {
+        keepBest(run() + 'stars', state.level);
+        result = R.finish(bank(), stars, { peeks: state.peekLeft - PEEKS, undos: state.undoLeft - UNDOS });
+        store.set(run() + 'rewards', result.next);
+      }
     }
-    $('done').hidden = false;
+    const tier = R.tier(stars === 3, result ? result.next.streak : 0);
+    updateHud();
+    sfx('win');
+    if (tier !== 'calm') sfx('sparkle');
+    buzz(tier === 'calm' ? 'complete' : tier);
+    const calm = reduceMotion.matches;
+    setTimeout(() => {
+      const c = $('card').getBoundingClientRect(), b = stage.getBoundingClientRect();
+      if (state.complete) fx.celebrate(tier, c.width / 2, b.top - c.top + b.height * 0.42, getComputedStyle(document.documentElement).getPropertyValue('--celebrate').trim());
+    }, calm ? 0 : 380);
+    doneTimer = setTimeout(() => showDone({ stars, result, tier, streakDays }), calm ? 500 : 380 + CARD_DELAY_MS);
   }
 
-  // ---------- Sound ----------
-  // Made in the browser, no files: paper is filtered noise (a soft brush
-  // for a slide, a crisp tick for a flip), piles chime in a pentatonic scale,
-  // all through a small room reverb.
-  const audio = { ctx: null, muted: store.get('kindred.muted', false), out: null, verb: null, noise: null };
-  const soundBtn = $('soundBtn');
-  soundBtn.classList.toggle('muted', audio.muted);
-  function initAudio() {
-    if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume(); return; }
-    try {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      const sr = ac.sampleRate;
-      const nb = ac.createBuffer(1, sr, sr);
-      const d = nb.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      audio.noise = nb;
-      const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -18; comp.ratio.value = 3;
-      const master = ac.createGain(); master.gain.value = 0.85;
-      master.connect(comp).connect(ac.destination);
-      const len = Math.round(sr * 1.6);
-      const ir = ac.createBuffer(2, len, sr);
-      for (let ch = 0; ch < 2; ch++) {
-        const c = ir.getChannelData(ch);
-        for (let i = 0; i < len; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-      }
-      const conv = ac.createConvolver(); conv.buffer = ir;
-      const wet = ac.createGain(); wet.gain.value = 0.3;
-      conv.connect(wet).connect(master);
-      audio.ctx = ac; audio.out = master; audio.verb = conv;
-    } catch { /* no sound */ }
+  function showDone({ stars, result, tier, streakDays }) {
+    const { L, mode } = state, daily = mode === 'daily';
+    $('doneEyebrow').textContent = `${stars === 3 ? 'PERFECT · ' : ''}${levelLabel()}`;
+    $('doneTitle').textContent = TITLES[(state.level + state.moves) % TITLES.length];
+    $('doneCard').dataset.tier = tier;
+    $('stars').hidden = isZen();
+    $('stars').innerHTML = [0, 1, 2].map((i) => STAR.replace('<svg', `<svg class="${i < stars ? 'on' : 'off'}" style="--i:${i}"`)).join('');
+    $('stars').setAttribute('aria-label', `${stars} of 3 stars`);
+
+    const lines = [];
+    const myst = L.cats.filter((c) => c.mystery).map((c) => titleCase(c.name));
+    if (daily) lines.push(`${streakDays > 1 ? `${streakDays} days in a row. ` : ''}A new deck arrives at midnight UTC.`);
+    else if (result) lines.push(R.message(result));
+    else lines.push('Nothing to count. On to the next one when you like.');
+    if (myst.length) lines.push(`The ${myst.length > 1 ? 'mysteries were' : 'mystery was'} ${myst.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`);
+    $('doneText').textContent = lines.join(' ');
+    renderBadges(result);
+
+    $('gathered').classList.toggle('many', L.cats.length > 4);
+    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(c.name)}</b><p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p></div>`).join('');
+    $('doneStats').textContent = isZen() ? '' : [plural(state.moves, 'MOVE', 'MOVES'), plural(state.misses, 'MISS', 'MISSES'), plural(state.undosUsed, 'UNDO', 'UNDOS')].join(' · ');
+    $('nextBtn').textContent = daily ? 'BACK TO MENU' : 'NEXT LEVEL';
+    $('done').hidden = false;
+    $('card').inert = true;
+    $('gathered').scrollTop = 0;
+    $('nextBtn').focus({ preventScroll: true });
   }
-  function paper(t0, dur, f1, f2, gain, q = 0.9) {
-    const ac = audio.ctx;
-    const src = ac.createBufferSource(); src.buffer = audio.noise;
-    src.playbackRate.value = 0.8 + Math.random() * 0.4;
-    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
-    bp.frequency.setValueAtTime(f1, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.012, dur / 3));
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(bp).connect(g).connect(audio.out);
-    src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+  // What was earned, and progress to the streak undo. The text says the same for screen readers.
+  function renderBadges(result) {
+    const row = $('doneBadges');
+    row.hidden = !result || !result.perfect;
+    if (row.hidden) { row.innerHTML = ''; return; }
+    const { streak } = result.next, filled = result.milestone ? R.STREAK : streak % R.STREAK;
+    row.innerHTML = (result.earnedPeek ? '<span class="done-chip">+1 PEEK</span>' : '') + (result.earnedUndo ? '<span class="done-chip chip-undo">+1 UNDO</span>' : '')
+      + `<span class="done-pips">${[0, 1, 2].map((i) => `<i class="${i < filled ? 'on' : ''}" style="--i:${i}"></i>`).join('')}<b>${streak > 1 ? `${streak} IN A ROW` : 'STREAK'}</b></span>`;
   }
-  function tone(freq, t0, dur, gain, type = 'sine', verb = 0.6) {
-    const ac = audio.ctx;
-    const o = ac.createOscillator(); o.type = type; o.frequency.value = freq;
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(audio.out);
-    if (verb) { const v = ac.createGain(); v.gain.value = verb; g.connect(v).connect(audio.verb); }
-    o.start(t0); o.stop(t0 + dur + 0.05);
+  function next() {
+    Sound.wake();
+    const daily = state.mode === 'daily';
+    state.complete = false;
+    loadGame(true);
+    if (daily) { state.paused = false; openMenu(); } else dealIn();
   }
-  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
-  function sfx(name, n = 1) {
-    if (audio.muted || !audio.ctx) return;
-    const t = audio.ctx.currentTime + 0.01;
-    switch (name) {
-      case 'tap': paper(t, 0.045, 3200, 2600, 0.18, 1.2); break;
-      case 'draw': paper(t, 0.14, 1400, 5200, 0.28, 0.7); paper(t + 0.1, 0.04, 2800, 2400, 0.16, 1.4); break;
-      case 'recycle': for (let i = 0; i < 4; i++) paper(t + i * 0.05, 0.09, 1200, 3800, 0.16, 0.7); break;
-      case 'flip': paper(t, 0.06, 2400, 4200, 0.16, 1); break;
-      case 'place':
-        for (let i = 0; i < Math.min(n, 4); i++) paper(t + i * 0.045, 0.1, 1300, 650, 0.3, 0.8);
-        tone(170, t + 0.02, 0.09, 0.12, 'triangle', 0);
-        break;
-      case 'open': paper(t, 0.12, 1000, 600, 0.3, 0.8); tone(392, t + 0.03, 0.6, 0.07); tone(587.33, t + 0.09, 0.7, 0.05); break;
-      case 'wrong': tone(196, t, 0.22, 0.09, 'triangle', 0.3); tone(174.6, t + 0.1, 0.3, 0.08, 'triangle', 0.3); break;
-      case 'undo': paper(t, 0.14, 4200, 1200, 0.2, 0.7); break;
-      case 'peek': tone(1318.5, t, 0.8, 0.035); tone(1760, t + 0.06, 0.9, 0.025); break;
-      case 'hint': tone(880, t, 0.5, 0.05); tone(1174.66, t + 0.08, 0.6, 0.04); break;
-      case 'reveal': [659.25, 880, 1318.5].forEach((f, i) => tone(f, t + i * 0.07, 1.1, 0.05)); break;
-      case 'seal':
-        paper(t, 0.12, 1000, 600, 0.3, 0.8);
-        [0, 2, 4, 5].forEach((k, i) => { tone(PENTA[k], t + 0.05 + i * 0.075, 1.3, 0.06); tone(PENTA[k] * 2, t + 0.05 + i * 0.075, 0.5, 0.012); });
-        break;
-      case 'win':
-        [0, 2, 4, 5, 7].forEach((k, i) => { tone(PENTA[k], t + i * 0.09, 1.8, 0.06); tone(PENTA[k] / 2, t + i * 0.09, 1.4, 0.03, 'triangle'); });
-        break;
-    }
+
+  // ---------- Theme ----------
+  function skinVars(look, dark) {
+    const k = dark ? look.dark : look.light;
+    return {
+      '--face-a': k.face[0], '--face-b': k.face[1], '--face-line': k.line, '--edge': k.edge, '--face-ink': k.ink,
+      '--slot-bg': k.slot, '--slot-line': k.slotLine, '--mat': k.mat, '--shade': k.shade, '--round': look.radius + 'px',
+      '--back': A.back(look, dark), '--mark': A.mark(look, dark),
+    };
   }
+  function applyTheme() {
+    const root = document.documentElement, dark = isDark(), { look } = settings;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.dataset.look = look.id;
+    root.dataset.bands = settings.contrast ? 'contrast' : 'theme';
+    for (const [k, v] of Object.entries(skinVars(look, dark))) root.style.setProperty(k, v);
+    const css = getComputedStyle(root);
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', (css.getPropertyValue('--scene-top') || css.getPropertyValue('--paper')).trim());
+    $('themeBtn').classList.toggle('is-dark', dark);
+    $('themeBtn').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    fx.setLook(look, dark);
+    syncFx();
+    refreshSettings();
+    render();
+  }
+  const syncFx = () => fx.set({ motes: settings.effects && !state.paused, particles: settings.effects, motion: !reduceMotion.matches });
+
+  function setTheme(v) { settings.theme = v; store.set('theme', v); applyTheme(); }
   function setMuted(m) {
-    audio.muted = m;
-    store.set('kindred.muted', m);
-    soundBtn.classList.toggle('muted', m);
+    Sound.muted = m;
+    store.set('muted', m);
     refreshSettings();
   }
-  soundBtn.addEventListener('click', () => { initAudio(); setMuted(!audio.muted); });
 
-  // ---------- Appearance ----------
-  const themeBtn = $('themeBtn');
-  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  let themePref = store.get('kindred.theme', 'auto');
-  let isDark = false;
-  function applyTheme() {
-    isDark = themePref === 'dark' || (themePref === 'auto' && !!darkQuery && darkQuery.matches);
-    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-    themeBtn.classList.toggle('is-dark', isDark);
-    themeBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark ? '#23201c' : '#f8f1e7');
+  // ---------- Settings ----------
+  // Each theme's picture: this game's own cards in that theme's colors.
+  function previewHtml(look) {
+    const dark = isDark(), vars = Object.entries(skinVars(look, dark)).map(([k, v]) => `${k}:${v}`).join(';').replace(/"/g, '&quot;');
+    const band = (t) => { const b = T.band(look, dark, settings.contrast, t); return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`; };
+    return `<span class="mini" style="${vars}"><i class="kcard down"></i><i class="kcard cat" style="${band(3)}"><span class="band"></span></i><i class="kcard cat" style="${band(1)}"><span class="band"></span></i><i class="kcard word is-top"><span class="w">FERN</span><i class="mark"></i></i></span>`;
   }
-  function setThemePref(p) { themePref = p; store.set('kindred.theme', p); applyTheme(); refreshSettings(); }
-  themeBtn.addEventListener('click', () => setThemePref(isDark ? 'light' : 'dark'));
-  if (darkQuery) {
-    const onChange = () => { if (themePref === 'auto') applyTheme(); };
-    if (darkQuery.addEventListener) darkQuery.addEventListener('change', onChange);
-    else if (darkQuery.addListener) darkQuery.addListener(onChange);
+  function mark(b, on) {
+    b.classList.toggle('on', on);
+    b.setAttribute(b.getAttribute('role') === 'radio' ? 'aria-checked' : 'aria-pressed', String(on));
   }
-  applyTheme();
-  const settings = { showMoves: store.get('kindred.showMoves', false) };
+  function refreshSettings() {
+    const soundOff = Sound.muted;
+    $('soundBtn').classList.toggle('muted', soundOff);
+    $('soundBtn').setAttribute('aria-label', soundOff ? 'Turn sound on' : 'Turn sound off');
+    const onOff = (v) => (v ? 'on' : 'off');
+    const now = {
+      segTheme: settings.theme, segText: isLarge() ? 'large' : 'standard', segBands: settings.contrast ? 'contrast' : 'theme',
+      segMoves: onOff(settings.showMoves), segSound: onOff(!soundOff), segHaptics: onOff(settings.haptics && feedback.hapticsSupported), segEffects: onOff(settings.effects),
+    };
+    for (const [id, v] of Object.entries(now)) for (const b of buttons(id)) mark(b, b.dataset.v === v);
+    for (const b of buttons('segHaptics')) b.disabled = !feedback.hapticsSupported;
+    if ($('menuSettings').hidden) return; // the previews are only drawn while they can be seen
+    for (const b of buttons('lookList')) {
+      const on = b.dataset.id === settings.look.id;
+      mark(b, on);
+      b.tabIndex = on ? 0 : -1;
+      b.querySelector('.look-preview').innerHTML = previewHtml(T.lookById(b.dataset.id));
+    }
+  }
+  function setupSettings() {
+    const choose = (id, fn) => buttons(id).forEach((b) => b.addEventListener('click', () => { Sound.wake(); fn(b.dataset.v); refreshSettings(); }));
+    choose('segTheme', setTheme);
+    choose('segText', (v) => { store.set('text', v); if (v === 'large') document.documentElement.dataset.text = 'large'; else delete document.documentElement.dataset.text; render(); });
+    choose('segBands', (v) => { settings.contrast = v === 'contrast'; store.set('bands', v); applyTheme(); });
+    choose('segMoves', (v) => { settings.showMoves = v === 'on'; store.set('showMoves', settings.showMoves); updateHud(); });
+    choose('segSound', (v) => { setMuted(v === 'off'); sfx('hint'); });
+    choose('segHaptics', (v) => { settings.haptics = v === 'on'; store.set('haptics', settings.haptics); feedback.setHaptics(settings.haptics); buzz('clear'); });
+    choose('segEffects', (v) => { settings.effects = v === 'on'; store.set('effects', settings.effects); syncFx(); });
+    $('hapticsNote').textContent = !feedback.hapticsSupported ? 'Haptics are not available on this device or browser.'
+      : feedback.hapticsAreTicks ? 'On iPhone, haptics are one light tap as you play (iOS 18 or later). Off when Reduce Motion is active.'
+      : 'Vibration is off when Reduce Motion is active.';
+    for (const el of [stage, $('undoBtn'), $('peekBtn'), $('slotBtn'), $('hintBtn')]) feedback.tickOnTap(el);
+
+    $('lookList').innerHTML = T.LOOKS.map((l) => `<button type="button" class="look-choice" role="radio" data-id="${l.id}"><span class="look-preview look-${l.id}" aria-hidden="true"></span><span class="look-label"><strong>${l.name}</strong><small>${l.description}</small></span></button>`).join('');
+    const pick = (b) => { settings.look = T.lookById(b.dataset.id); store.set('look', settings.look.id); applyTheme(); };
+    buttons('lookList').forEach((b, i, all) => {
+      b.addEventListener('click', () => pick(b));
+      b.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const to = all[(i + step + all.length) % all.length];
+        pick(to); to.focus();
+      });
+    });
+    $('soundBtn').addEventListener('click', () => { Sound.wake(); setMuted(!Sound.muted); sfx('hint'); });
+    $('themeBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+    darkDevice.addEventListener('change', () => { if (settings.theme === 'auto') applyTheme(); });
+    reduceMotion.addEventListener('change', syncFx);
+  }
 
   // ---------- Menu ----------
   const menuEl = $('menu');
-  const panes = { main: $('menuMain'), how: $('menuHow'), settings: $('menuSettings'), games: $('menuGames'), confirm: $('menuConfirm') };
-  let menuMode = 'title';
+  const PANES = ['menuMain', 'menuStats', 'menuHow', 'menuSettings', 'menuGames', 'menuConfirm'];
   let confirmAction = null;
-  const inProgress = () => state.moves > 0 || (state.s && state.s.waste.length > 0);
+  let opener = null;       // the main-menu button that opened a page, to return focus to
+  let moveFocus = false;   // not at launch, so the title screen opens without a focus ring
 
-  function showPane(name) { for (const [k, el] of Object.entries(panes)) el.hidden = k !== name; }
-  function openMenu(mode) {
-    if (!menuEl.hidden) return;
-    menuMode = mode;
+  function showPane(id) {
+    const active = document.activeElement;
+    if (id !== 'menuMain' && $('menuMain').contains(active)) opener = active;
+    for (const p of PANES) $(p).hidden = p !== id;
+    const pane = $(id);
+    pane.scrollTop = 0;
+    const back = id === 'menuMain' && opener && opener.offsetParent ? opener : null;
+    if (id === 'menuMain') opener = null;
+    const target = back || pane.querySelector('[tabindex="-1"]') || pane.querySelector('.menu-btn.primary') || pane.querySelector('button, a');
+    if (moveFocus && target) target.focus({ preventScroll: true });
+  }
+  function openMenu() {
+    if (!menuEl.hidden || state.complete) return;
     state.paused = true;
     saveNow();
-    refreshMain();
-    showPane('main');
     menuEl.hidden = false;
+    $('table').inert = true;
+    syncFx();
+    refreshMain();
+    showPane('menuMain');
   }
   function closeMenu() {
     menuEl.hidden = true;
+    $('table').inert = false;
     state.paused = false;
-    initAudio();
+    Sound.wake();
     render();
+    syncFx();
+    dealIn();
+    const { mode, level } = state;
+    if (!store.get('guideSeen', false) && (mode === 'challenge' || mode === 'zen') && level === 1 && !begun(state)) startGuide();
   }
   function refreshMain() {
-    const level = store.get('kindred.level', 1);
-    const daily = state.mode === 'daily';
-    const pausedHere = menuMode === 'pause';
-    const doneToday = (store.get('kindred.dailyDone', null) || {}).day === today();
-    if (pausedHere) {
-      $('mContinueLabel').textContent = 'RESUME';
-      $('mContinueSub').textContent = daily ? `Daily deck · ${prettyDay(state.day)}` : `Level ${state.level}`;
-      $('mDailyLabel').textContent = daily ? 'LEVELS' : 'DAILY DECK';
-      $('mDailySub').textContent = daily ? `Back to level ${level}` : doneToday ? 'Gathered today · play again' : 'Same deal for everyone today';
-    } else {
-      $('mContinueLabel').textContent = level > 1 || store.get('kindred.save', null) ? 'CONTINUE' : 'PLAY';
-      $('mContinueSub').textContent = `Level ${level}`;
-      $('mDailyLabel').textContent = 'DAILY DECK';
-      $('mDailySub').textContent = doneToday ? 'Gathered today · play again' : 'Same deal for everyone today';
-    }
-    $('mRestart').hidden = !(pausedHere && inProgress());
-    $('mRestart').textContent = daily ? 'RESTART DECK' : 'RESTART LEVEL';
-    $('mNew').hidden = level <= 1;
-    $('menuTag').textContent = pausedHere ? 'PAUSED' : 'A CALM WORD SOLITAIRE';
+    const { mode } = state, daily = mode === 'daily', today = Kit.dailyDate();
+    // A daily deck nobody has touched follows the date, even if the app stayed open overnight.
+    if (daily && state.day !== today && !inProgress()) loadGame(true);
+    const started = inProgress(), doneToday = daily && completedDays().includes(state.day), late = daily && state.day !== today;
+    $('mContinueLabel').textContent = started ? 'CONTINUE' : doneToday ? 'PLAY AGAIN' : 'PLAY';
+    const name = daily ? `${late ? 'Yesterday’s deck' : 'Today’s deck'} · ${prettyDay(state.day)}` : mode === 'practice' ? `${titleCase(state.tier)} · Deal ${state.level}` : `${isZen() ? 'Zen level' : 'Level'} ${state.level}`;
+    $('mContinueSub').textContent = started ? `${name} · ${percent()}%` : doneToday ? 'Gathered today · counted once' : name;
+    $('mRestart').hidden = !started;
+    $('mRestart').textContent = late ? 'GO TO TODAY’S DECK' : daily ? 'RESTART DECK' : 'RESTART LEVEL';
+    $('mNew').hidden = daily || state.level <= 1;
+    $('practicePicker').hidden = mode !== 'practice';
+    $('practiceTier').value = state.tier;
+    for (const b of buttons('modePicker')) mark(b, b.dataset.mode === mode);
+    $('modeDescription').textContent = {
+      challenge: 'Five undos, two peeks and one extra slot. Three stars earns an extra peek.',
+      zen: 'The same levels with no limits on undo or peek, and nothing to lose.',
+      daily: 'One deck a day, the same for everyone. A new one at midnight UTC.',
+      practice: 'Pick a difficulty. Each keeps its own place, stars and extras.',
+    }[mode];
   }
-  function askConfirm(title, text, yesLabel, action) {
+  function askConfirm(title, text, yes, action) {
     $('confirmTitle').textContent = title;
     $('confirmText').textContent = text;
-    $('confirmYes').textContent = yesLabel;
+    $('confirmYes').textContent = yes;
     confirmAction = action;
-    showPane('confirm');
+    showPane('menuConfirm');
   }
-  function refreshSettings() {
-    const mark = (id, v) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-    mark('segSound', audio.muted ? 'off' : 'on');
-    mark('segTheme', themePref);
-    mark('segMoves', settings.showMoves ? 'on' : 'off');
+  function showStats() {
+    const days = Kit.dailyStats(completedDays());
+    const cleared = (r) => S.level(store, r) - 1;
+    const runs = ['', ...K.TIERS.map((t) => runOf('practice', t))];
+    const bests = runs.map((r) => R.parse(store.get(r + 'rewards', null)));
+    const put = {
+      statTotal: days.total, statCurrent: days.current, statLongest: days.longest,
+      statChallenge: cleared(''), statZen: cleared(runOf('zen')), statPractice: K.TIERS.reduce((n, t) => n + cleared(runOf('practice', t)), 0),
+      statStars: [...runs.map((r) => r + 'stars'), 'daily.v1.stars'].reduce((n, k) => n + S.totalStars(store.get(k, {})), 0),
+      statRun: bests[0].streak, statBestRun: Math.max(...bests.map((b) => b.best)),
+    };
+    for (const [id, v] of Object.entries(put)) $(id).textContent = v;
+    $('dailyCalendar').innerHTML = days.calendar.map((d) => `<span class="calendar-day${d.complete ? ' complete' : ''}${d.today ? ' today' : ''}" role="listitem" aria-label="${d.date}, ${d.complete ? 'gathered' : 'not gathered'}${d.today ? ', today' : ''}">${d.date.slice(8)}</span>`).join('');
+    showPane('menuStats');
+  }
+  function setupMenu() {
+    const on = (id, fn) => $(id).addEventListener('click', fn);
+    on('pauseBtn', openMenu);
+    on('mContinue', closeMenu);
+    buttons('modePicker').forEach((b) => b.addEventListener('click', () => switchMode(b.dataset.mode)));
+    $('practiceTier').addEventListener('change', (e) => setTier(oneOf(K.TIERS, e.target.value, 'easy')));
+    on('mStats', showStats);
+    on('mHow', () => showPane('menuHow'));
+    on('mSettings', () => { showPane('menuSettings'); refreshSettings(); });
+    on('mGames', () => showPane('menuGames'));
+    on('mRestart', () => {
+      const restart = () => { store.remove(saveKey()); loadGame(false); closeMenu(); };
+      if (state.mode === 'daily' && state.day !== Kit.dailyDate()) askConfirm('Go to today’s deck?', 'Yesterday’s deck will be put away unfinished.', 'TODAY’S DECK', restart);
+      else askConfirm(state.mode === 'daily' ? 'Restart this deck?' : `Restart level ${state.level}?`, 'Your moves on this deal will be cleared.', 'RESTART', restart);
+    });
+    on('mNew', () => {
+      const name = { challenge: 'Challenge', zen: 'Zen', practice: `${titleCase(state.tier)} Practice` }[state.mode];
+      askConfirm(`Start ${name} over from level 1?`, `Only your place in ${name} is reset. Stars, streaks and the other modes stay as they are.`, 'START OVER', () => {
+        store.remove(saveKey());
+        store.set(run() + 'level', 1);
+        loadGame(false);
+        closeMenu();
+      });
+    });
+    on('confirmYes', () => { const f = confirmAction; confirmAction = null; if (f) f(); });
+    on('guideStart', () => { closeMenu(); startGuide(); });
+    on('guideSkip', finishGuide);
+    menuEl.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { refreshMain(); showPane('menuMain'); }));
+
+    on('hintBtn', () => { Sound.wake(); showHint(); });
+    on('undoBtn', () => { Sound.wake(); undo(); });
+    on('peekBtn', () => { Sound.wake(); peek(); });
+    on('slotBtn', () => { Sound.wake(); addSlot(); });
+    on('nextBtn', next);
+    document.addEventListener('keydown', (e) => {
+      if (!$('done').hidden || !$('installSheet').hidden) return;
+      const key = e.key.toLowerCase();
+      if (key === 'escape') {
+        if (menuEl.hidden) { if (state.sel) clearSel(); else openMenu(); } else if ($('menuMain').hidden) { refreshMain(); showPane('menuMain'); } else closeMenu();
+      } else if ((e.metaKey || e.ctrlKey) && key === 'z') { e.preventDefault(); undo(); } else if (key === 'h' && !e.metaKey && !e.ctrlKey && menuEl.hidden) showHint();
+    });
   }
 
-  $('pauseBtn').addEventListener('click', () => openMenu('pause'));
-  $('mContinue').addEventListener('click', () => {
-    if (menuMode === 'title' && state.mode !== 'level') startGame('level', true);
-    closeMenu();
-  });
-  $('mDaily').addEventListener('click', () => {
-    saveNow();
-    startGame(menuMode === 'pause' && state.mode === 'daily' ? 'level' : 'daily', true);
-    closeMenu();
-  });
-  $('mRestart').addEventListener('click', () => askConfirm(
-    state.mode === 'daily' ? "Restart today's deck?" : `Restart level ${state.level}?`,
-    'Your moves on this deal will be cleared.', 'RESTART', () => {
-      store.remove(saveKey());
-      startGame(state.mode, false);
-      closeMenu();
-    }));
-  $('mNew').addEventListener('click', () => askConfirm('Start over from level 1?', 'Your level progress will be reset. The daily deck is not affected.', 'START OVER', () => {
-    store.remove('kindred.save');
-    store.set('kindred.level', 1);
-    startGame('level', false);
-    closeMenu();
-  }));
-  $('mHow').addEventListener('click', () => showPane('how'));
-  $('mSettings').addEventListener('click', () => { refreshSettings(); showPane('settings'); });
-  $('mGames').addEventListener('click', () => showPane('games'));
-  $('confirmYes').addEventListener('click', () => { const f = confirmAction; confirmAction = null; if (f) f(); });
-  menuEl.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { refreshMain(); showPane('main'); }));
-  $('segSound').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { initAudio(); setMuted(v === 'off'); } });
-  $('segTheme').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) setThemePref(v); });
-  $('segMoves').addEventListener('click', (e) => {
-    const v = e.target.dataset.v; if (!v) return;
-    settings.showMoves = v === 'on'; store.set('kindred.showMoves', settings.showMoves); refreshSettings(); updateHud();
-  });
-
-  $('hintBtn').addEventListener('click', () => { initAudio(); if (!state.paused) showHint(); });
-  $('undoBtn').addEventListener('click', () => { initAudio(); if (!state.paused) undo(); });
-  $('peekBtn').addEventListener('click', () => { initAudio(); if (!state.paused) peek(); });
-  $('slotBtn').addEventListener('click', () => { initAudio(); if (!state.paused) addSlot(); });
-  $('nextBtn').addEventListener('click', () => {
-    initAudio();
-    $('done').hidden = true;
-    startGame('level', true);
-    state.paused = false;
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (!$('done').hidden) return; if (menuEl.hidden) openMenu('pause'); else closeMenu(); }
-    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (!state.paused) undo(); }
-  });
-
-  // ---------- Boot ----------
-  new ResizeObserver(() => { if (state.s) render(); }).observe(stage);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => state.s && render());
-  startGame('level', true);
-  openMenu('title');
-
+  // ---------- Start ----------
+  setupSettings();
+  setupMenu();
+  loadGame(true);
+  applyTheme();
+  openMenu();
+  moveFocus = true;
+  new ResizeObserver(() => render()).observe(stage);
+  new ResizeObserver(() => { fx.resize(); fx.wake(); }).observe($('motes'));
+  // Measure the words again once the real font has arrived.
+  if (document.fonts) document.fonts.ready.then(() => { F.forgetWidths(); render(); });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return;
+    if (!document.hidden) { fx.wake(); return; }
     saveNow();
-    if (!state.complete) openMenu('pause');
+    openMenu();
   });
   window.addEventListener('pagehide', saveNow);
 
   // For testing from the console.
-  window.kindred = { state, startGame, undo, peek, addSlot, showHint, openMenu, closeMenu, render, core: K };
+  window.kindred = { state, settings, loadGame, switchMode, undo, peek, addSlot, showHint, openMenu, closeMenu, render, fx, core: K };
 })();

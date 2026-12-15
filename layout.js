@@ -1,0 +1,110 @@
+/* How big the cards are, and how words fit on them.
+ *
+ * Cards are as large as the screen allows, and stay the same size for the
+ * whole level. Long words break onto a second line (see KINDRED_BREAKS in
+ * words.js) before they would get smaller than MIN_LABEL.
+ */
+(function (root) {
+  'use strict';
+  const MIN_LABEL = 12;  // smallest lettering on a card, wherever the card allows
+  const FONT = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- Measuring ----------
+  const widths = new Map();
+  let pen = null;
+  // Width of a text in bold capitals, as a multiple of the font size.
+  function em(text) {
+    if (!widths.has(text)) {
+      pen = pen || document.createElement('canvas').getContext('2d');
+      pen.font = `700 100px ${FONT}`;
+      widths.set(text, pen.measureText(text).width / 100);
+    }
+    return widths.get(text);
+  }
+  const forgetWidths = () => widths.clear(); // once the real font has loaded
+
+  const broken = (word) => { const b = root.KINDRED_BREAKS[word]; return b ? [b[0] + '-', b[1]] : null; };
+
+  // One word on a card: { lines, size, space }. `space` is the letter spacing in em.
+  function fitWord(text, width, max) {
+    const loose = width / (em(text) + 0.06 * text.length), tight = width / (em(text) + 0.01 * text.length);
+    if (loose >= MIN_LABEL) return { lines: [text], size: Math.min(max, loose), space: 0.06 };
+    if (tight >= MIN_LABEL) return { lines: [text], size: Math.min(max, tight), space: 0.01 };
+    const parts = text.includes(' ') ? text.split(' ') : broken(text);
+    if (parts) {
+      const size = width / Math.max(...parts.map((p) => em(p) + 0.01 * p.length));
+      if (size > tight) return { lines: parts, size: Math.min(max, MIN_LABEL + 1, size), space: 0.01 };
+    }
+    return { lines: [text], size: Math.min(max, tight), space: 0.01 };
+  }
+
+  // A category name in a box: the largest size whose wrapped lines fit.
+  function fitName(text, width, height, max) {
+    const space = 0.05;
+    const wrap = (size, split) => {
+      const fits = (t) => size * (em(t) + space * t.length) <= width;
+      const words = text.split(' ').flatMap((w) => (split && !fits(w) && broken(w)) || [w]);
+      const lines = [];
+      for (const w of words) {
+        const joined = lines.length ? `${lines[lines.length - 1]} ${w}` : w;
+        if (lines.length && !lines[lines.length - 1].endsWith('-') && fits(joined)) lines[lines.length - 1] = joined;
+        else lines.push(w);
+      }
+      return lines.every(fits) && lines.length * size * 1.08 <= height ? { lines, size, space } : null;
+    };
+    for (let s = max; s >= MIN_LABEL; s -= 0.5) { const r = wrap(s, false); if (r) return r; }
+    for (let s = max; s >= 9; s -= 0.5) { const r = wrap(s, true); if (r) return r; }
+    return { lines: text.split(' '), size: 9, space: 0 };
+  }
+
+  // ---------- Card sizes ----------
+  // w, h: the table. cols, slots: how many. down: most face-down cards in a
+  // column at the start. large: the Large text setting.
+  function boardSize({ w, h, cols, slots, down, large }) {
+    const g = w < 330 ? 5 : w < 400 ? 7 : 9;
+    const widest = Math.min(128, (w - g * (cols - 1)) / cols);
+    const label = (cw) => clamp((cw / 5) * (large ? 1.1 : 1), MIN_LABEL, large ? 21 : 19);
+    // `room` runs from 0 (snug) to 1.6 (airy): taller cards, wider overlaps and gaps.
+    const at = (cw, room) => {
+      const fs = label(cw), ch = cw * (1.3 + 0.2 * room);
+      const d = { cw, ch, g, room, label: fs, gap: 9 + 11 * room, sh: clamp(ch * (0.78 + 0.12 * room), 58, 128), dOff: clamp(ch * (0.1 + 0.05 * room), 7, 22), uOff: Math.max(fs + 8, ch * (0.2 + 0.05 * room)) };
+      d.need = d.ch + d.gap + d.sh + d.gap + d.ch + d.dOff * down + d.uOff * 2.4;
+      return d;
+    };
+    let best = null;
+    for (let cw = widest; !best; cw -= 1) {
+      // Take the largest card that still leaves some air, on small screens any that fits.
+      const least = cw > 74 ? 0.3 : 0;
+      for (let room = 1.6; room >= least - 1e-9; room -= 0.1) { const d = at(cw, room); if (d.need <= h) { best = d; break; } }
+      if (!best && cw < 44) best = at(44, 0);
+    }
+    // Narrow decks of columns spread out a little; trays share the same total width.
+    best.cg = cols < 5 ? Math.min(g + 8, (w - best.cw * cols) / (cols - 1)) : g;
+    best.gridW = best.cw * cols + best.cg * (cols - 1);
+    best.sg = g;
+    best.sw = Math.min((best.gridW - g * (slots - 1)) / slots, best.cw * 1.75);
+    best.colH = h - best.ch - best.sh - best.gap * 2;
+    return best;
+  }
+
+  // How far each covered card shows. `want` are the heights we'd like, `least` the
+  // smallest that still work, and the first `down` cards are face-down. A column too
+  // tall for the table is squeezed, the face-down cards first.
+  function squeeze(want, least, down, room) {
+    const out = want.slice();
+    let over = want.reduce((x, y) => x + y, 0) - room;
+    for (const part of [out.map((_, i) => i).filter((i) => i < down), out.map((_, i) => i).filter((i) => i >= down)]) {
+      const slack = part.reduce((n, i) => n + Math.max(0, out[i] - least[i]), 0);
+      if (over <= 0 || !slack) continue;
+      const share = Math.min(1, over / slack);
+      for (const i of part) out[i] -= Math.max(0, out[i] - least[i]) * share;
+      over -= slack * share;
+    }
+    return out;
+  }
+
+  const api = { MIN_LABEL, FONT, clamp, em, forgetWidths, fitWord, fitName, boardSize, squeeze };
+  root.KindredLayout = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
