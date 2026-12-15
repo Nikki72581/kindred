@@ -22,7 +22,6 @@
   const UNDOS = 5;            // undos per level
   const PEEKS = 2;            // peeks per level
   const EXTRA_SLOTS = 1;      // extra category slots per level
-  const PEEK_MS = 2800;       // how long a peek shows the hidden cards
   const HINT_MS = 3400;       // how long a hint stays lit
   const HINT_REST_MS = 2500;  // before you can ask again
   const SEAL_MS = 950;        // a gathered pile's farewell
@@ -50,6 +49,7 @@
     level: 1,
     day: '',
     L: null,              // the deal: cats, cards, need, par
+    deal: K.DEAL,         // how its categories were chosen (see core.js)
     s: null,              // the board (see core.js)
     history: [],
     undoLeft: UNDOS, peekLeft: PEEKS, slotLeft: EXTRA_SLOTS,
@@ -119,9 +119,14 @@
       spec = mode === 'practice' ? K.practiceSpec(state.tier) : K.levelSpec(state.level);
       seed = mode === 'practice' ? K.practiceSeed(state.tier, state.level) : state.level;
     }
-    state.L = K.buildLevel(BANK, spec, seed);
-    const fits = saved && (mode === 'daily' ? saved.day === state.day : saved.level === state.level) && S.validBoard(state.L, saved.s);
-    if (!fits) saved = null;
+    // Numbered levels choose their categories with levelPicks. A level begun
+    // before that keeps the cards it was dealt (deal 1), until it's finished or restarted.
+    const numbered = mode === 'challenge' || mode === 'zen';
+    const build = (deal) => { state.deal = deal; state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal === K.DEAL ? K.levelPicks(BANK.length, state.level) : null); };
+    if (saved && mode !== 'daily' && saved.level !== state.level) saved = null;
+    build(numbered && saved && saved.deal !== K.DEAL ? 1 : K.DEAL);
+    const fits = saved && (mode !== 'daily' || saved.day === state.day) && S.validBoard(state.L, saved.s);
+    if (!fits) { saved = null; if (state.deal !== K.DEAL) build(K.DEAL); }
     const extra = bank();
     const count = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
     state.s = saved ? saved.s : K.clone(state.L.state);
@@ -143,7 +148,7 @@
   function saveNow() {
     if (state.complete || !state.s || !inProgress()) return;
     store.set(saveKey(), {
-      level: state.level, day: state.day, s: state.s, history: state.history.slice(isZen() ? -120 : -30),
+      level: state.level, day: state.day, deal: state.deal, s: state.s, history: state.history.slice(isZen() ? -120 : -30),
       undoLeft: state.undoLeft, peekLeft: state.peekLeft, slotLeft: state.slotLeft,
       moves: state.moves, misses: state.misses, undosUsed: state.undosUsed,
     });
@@ -322,6 +327,7 @@
   const peeksLeft = () => (isZen() ? Infinity : state.peekLeft);
 
   function undo() {
+    endPeek();
     if (!canPlay() || !state.history.length) return;
     if (undosLeft() <= 0) { setHint('NO UNDOS LEFT', true); return; }
     const before = capture();
@@ -338,8 +344,10 @@
     saveNow(); refreshGuide();
   }
 
+  // Shows the hidden cards until the player is done reading: a tap anywhere, Esc or Peek again closes it.
   function peek() {
-    if (!canPlay() || state.peeking || peeksLeft() <= 0) return;
+    if (state.peeking) { endPeek(); return; }
+    if (!canPlay() || peeksLeft() <= 0) return;
     if (!isZen()) state.peekLeft--;
     state.peeking = true;
     state.sel = null;
@@ -348,14 +356,15 @@
     $('peekLine').textContent = next.length ? 'NEXT IN DECK · ' + next.join(' · ') : 'THE DECK IS EMPTY';
     $('peekLine').hidden = false;
     render(capture());
-    const { L } = state;
-    setTimeout(() => {
-      if (state.L !== L || !state.peeking) return; // another level was loaded meanwhile
-      state.peeking = false;
-      $('peekLine').hidden = true;
-      render(capture());
-    }, PEEK_MS);
+    setHint('TAP ANYWHERE TO CLOSE');
     saveNow();
+  }
+  function endPeek() {
+    if (!state.peeking) return;
+    state.peeking = false;
+    $('peekLine').hidden = true;
+    render(capture());
+    setHint(defaultHint());
   }
 
   function addSlot() {
@@ -370,6 +379,7 @@
 
   // ---------- Hints ----------
   function showHint() {
+    endPeek();
     if (!canPlay() || performance.now() < state.hintRest) return;
     state.hintRest = performance.now() + HINT_REST_MS;
     $('hintBtn').classList.add('cooling');
@@ -485,7 +495,7 @@
     toolCount('peek', 'Peek at the hidden cards', peeksLeft(), PEEKS);
     toolCount('slot', 'Open one more category slot', state.slotLeft, EXTRA_SLOTS);
     $('undoBtn').disabled = state.complete || undosLeft() <= 0 || !state.history.length;
-    $('peekBtn').disabled = state.complete || peeksLeft() <= 0 || state.peeking;
+    $('peekBtn').disabled = state.complete || (peeksLeft() <= 0 && !state.peeking);
     $('slotBtn').disabled = state.complete || !state.slotLeft;
     $('hintBtn').disabled = state.complete;
   }
@@ -748,7 +758,7 @@
   }
   stage.addEventListener('pointerdown', (e) => {
     swallowClick = false;
-    if (press || !canPlay() || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (press || state.peeking || !canPlay() || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const src = sourceAt(tapped(e));
     if (src) press = { id: e.pointerId, x: e.clientX, y: e.clientY, src, mouse: e.pointerType === 'mouse' };
   });
@@ -862,6 +872,14 @@
     if (over.t === 'slot') shake([slotEl(over.i)]);
   }
 
+  // While peeking, a tap anywhere only closes the peek. The peek and pause buttons do that themselves.
+  document.addEventListener('click', (e) => {
+    if (!state.peeking || e.target.closest('#peekBtn, #pauseBtn')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    swallowClick = false;
+    endPeek();
+  }, true);
   stage.addEventListener('click', (e) => {
     if (swallowClick) { swallowClick = false; return; }
     if (!canPlay()) return;
@@ -1077,6 +1095,7 @@
   function openMenu() {
     cancelDrag();
     if (!menuEl.hidden || state.complete) return;
+    endPeek();
     state.paused = true;
     saveNow();
     menuEl.hidden = false;
@@ -1184,7 +1203,7 @@
       if (!$('done').hidden || !$('installSheet').hidden) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
-        if (menuEl.hidden) { if (state.drag) cancelDrag(); else if (state.sel) clearSel(); else openMenu(); } else if ($('menuMain').hidden) { refreshMain(); showPane('menuMain'); } else closeMenu();
+        if (menuEl.hidden) { if (state.peeking) endPeek(); else if (state.drag) cancelDrag(); else if (state.sel) clearSel(); else openMenu(); } else if ($('menuMain').hidden) { refreshMain(); showPane('menuMain'); } else closeMenu();
       } else if ((e.metaKey || e.ctrlKey) && key === 'z') { e.preventDefault(); undo(); } else if (key === 'h' && !e.metaKey && !e.ctrlKey && menuEl.hidden) showHint();
     });
   }

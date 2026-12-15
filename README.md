@@ -10,7 +10,7 @@ Its look (paper tones, Cormorant Garamond, light and dark themes), menu and app 
 - **Drag a word to where it goes,** or tap it and then tap the place: its pile, an empty column, or a word of the same kind in another column. Face-up words of one kind move together. Tap a word **twice** to send it straight to its pile, or to put it back down if that pile isn't open yet.
 - **Tap the deck** to turn a card over. When it runs out, tapping turns the pile back over (no limit).
 - **Mystery piles (? ? ?):** from level 6, every third level hides one category's name. Its name shows once three of its words are in.
-- **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, for a moment) and **Slot** (once per level: opens one more category slot).
+- **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, until you tap anywhere, press Esc or press Peek again) and **Slot** (once per level: opens one more category slot).
 - **Hint** (lightbulb, top left) lights up a move that leads to a win. If the level can't be won from where you are, it says so.
 - **Stars:** fewer moves and wrong guesses earn more. Three stars needs no more than par + 2 moves, at most one miss and no extra slot. A wrong guess is a word dropped on a pile it doesn't belong to.
 - **Guide me:** three short steps on your first level. Skip it any time, or play it again from How to play.
@@ -102,7 +102,7 @@ node tests/progress.test.mjs
 node tests/looks.test.mjs
 node tests/move-home.test.mjs
 ```
-The first checks the word bank, that levels are still the same deals, and that 200 levels, two years of daily decks and every practice tier can be won. The second covers stars, extras, streaks and old saves. The third checks contrast and category colors in every theme. The fourth checks that moving to the new address never loses progress.
+The first checks the word bank, that levels are still the same deals, that no category comes back within five levels, and that 200 levels, two years of daily decks and every practice tier can be won. The second covers stars, extras, streaks and old saves. The third checks contrast and category colors in every theme. The fourth checks that moving to the new address never loses progress.
 
 ## Run locally
 ```
@@ -119,7 +119,6 @@ Then open http://localhost:5181.
 | `UNDOS` | Undos per level |
 | `PEEKS` | Peeks per level |
 | `EXTRA_SLOTS` | Extra category slots per level |
-| `PEEK_MS` | How long a peek shows the hidden cards |
 | `HINT_MS` | How long a hint stays lit |
 | `SEAL_MS`, `CARD_DELAY_MS` | How long a gathered pile lingers, and the pause before the result card |
 

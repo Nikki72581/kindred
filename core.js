@@ -96,12 +96,33 @@
   const dailySeed = (day) => hashString('daily:' + day);
   const practiceSeed = (tier, n) => hashString(`practice:${tier}:${n}`);
 
+  // Which categories a numbered level uses. They're dealt from one shuffle of
+  // the whole bank after another, so a category rests before it comes back:
+  // never within five levels. The ones dealt last go to the back of the next shuffle.
+  // DEAL numbers this way of choosing. Saves keep it, so a level begun under
+  // the first way (each level on its own) can be finished with its own cards.
+  // (The seed was picked so the first levels open with plain, friendly categories.)
+  const DEAL = 2;
+  function levelPicks(bankSize, level) {
+    let from = 0;
+    for (let n = 1; n < level; n++) from += levelSpec(n).cats;
+    const count = levelSpec(level).cats, half = Math.floor(bankSize / 2), picks = [];
+    let order = [];
+    for (let cycle = 0; cycle * bankSize < from + count; cycle++) {
+      const r = rng(hashString(`deck10514:${cycle}`)), rested = order.slice(0, half), recent = order.slice(half);
+      order = order.length ? shuffle(rested, r).concat(shuffle(recent, r)) : shuffle(Array.from({ length: bankSize }, (_, i) => i), r);
+      for (let i = Math.max(0, from - cycle * bankSize); i < Math.min(bankSize, from + count - cycle * bankSize); i++) picks.push(order[i]);
+    }
+    return picks;
+  }
+
   // Deal a level. Returns { cats, cards, state }. Tries seeds until the
-  // solver can finish the deal, so every level can be won.
-  function buildLevel(bank, spec, seed, solveLimit = 40000) {
+  // solver can finish the deal, so every level can be won. `chosen`: the
+  // categories to use (see levelPicks); without it they come from the seed.
+  function buildLevel(bank, spec, seed, solveLimit = 40000, chosen = null) {
     for (let attempt = 0; attempt < 60; attempt++) {
       const r = rng(seed * 7919 + attempt * 104729 + 17);
-      const picks = shuffle(bank.map((_, i) => i), r).slice(0, spec.cats);
+      const picks = chosen || shuffle(bank.map((_, i) => i), r).slice(0, spec.cats);
       const colors = shuffle(PALETTE.slice(), r);
       const mysteries = new Set();
       while (mysteries.size < Number(spec.mystery)) mysteries.add(Math.floor(r() * spec.cats));
@@ -308,7 +329,7 @@
     return { ok, moves: ok ? path.slice() : [], proved: !ok && nodes <= limit, nodes };
   }
 
-  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
+  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
   root.KindredCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
