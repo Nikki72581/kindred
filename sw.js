@@ -10,12 +10,12 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/shared.css?v=3', '/style.css?v=3',
-  '/shared.js?v=3', '/words.js?v=3', '/core.js?v=3', '/rewards.js?v=3', '/saves.js?v=3', '/looks.js?v=3',
-  '/art.js?v=3', '/layout.js?v=3', '/fx.js?v=3', '/sound.js?v=3', '/game.js?v=3', '/pwa.js?v=3',
+  '/', '/index.html', '/shared.css?v=4', '/style.css?v=4',
+  '/shared.js?v=4', '/words.js?v=4', '/core.js?v=4', '/rewards.js?v=4', '/saves.js?v=4', '/looks.js?v=4',
+  '/art.js?v=4', '/layout.js?v=4', '/fx.js?v=4', '/sound.js?v=4', '/game.js?v=4', '/more-games.js?v=4', '/more-games.css?v=4', '/pwa.js?v=4',
   '/manifest.webmanifest', '/favicon.svg',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
   '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg', '/icons/games/spheresweeper.svg',

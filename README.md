@@ -47,6 +47,7 @@ Plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
 ## Files
 | File | What's in it |
 |---|---|
+| `more-games.js`, `more-games.css` | The small picture of a sibling game beside the progress bar, and the line that slides out now and then: its wording and how often. The same in all five games |
 | `index.html` | The page: board, tools, menu, result card |
 | `shared.css` | Look shared with the sibling games: menu, settings, guide, theme scenery |
 | `style.css` | Kindred's cards and table |
