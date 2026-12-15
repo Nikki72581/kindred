@@ -80,3 +80,14 @@ test('a save is only used if it fits the deal, at every point of a level', () =>
   const extra = K.clone(L.state); extra.slots.push({ cat: -1, words: [] });
   assert.ok(S.validBoard(L, extra), 'an opened extra slot is fine');
 });
+
+test('starting over keeps the count of levels cleared', () => {
+  const s = memory({ level: 12 });            // a save from before `best` was kept
+  assert.equal(S.cleared(s, ''), 11);
+  S.keepBest(s, '', 11); s.set('level', 1);   // New game
+  assert.equal(S.cleared(s, ''), 11);
+  S.keepBest(s, '', 1); s.set('level', 2);    // clearing level 1 again doesn't lower it
+  assert.equal(S.cleared(s, ''), 11);
+  s.set('best', 'odd');
+  assert.equal(S.cleared(s, ''), 1);
+});

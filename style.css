@@ -228,6 +228,19 @@ label[data-haptic-tick] { z-index: 70; }
 #doneStats:empty { margin: 6px 0; }
 
 /* ---------- Screen sizes ---------- */
+/* A phone held sideways: deck and slots on the left, the columns on the right (see wideSize in layout.js). */
+.stage.wide {
+  display: grid; grid-template-columns: var(--sideW) var(--gridW); grid-template-rows: auto 1fr;
+  column-gap: 26px; row-gap: var(--gap); justify-content: center; align-items: start;
+}
+.stage.wide .deckrow, .stage.wide .slots { width: var(--sideW); }
+.stage.wide .deckrow { align-items: center; }
+.stage.wide .cols { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+.stage.wide .deck-info { padding-block: 0; }
+.stage.wide .info-line { font-size: 14px; }
+.stage.wide .kin { gap: 3px; margin-top: 4px; }
+.stage.wide .kin i { width: 10px; height: 14px; }
+.stage.wide .peek-line { left: 0; right: auto; width: calc(var(--sideW) + 8px); top: 0; bottom: 0; font-size: 12px; overflow: auto; }
 @media (max-height: 760px) { .stage { margin-top: 10px; } }
 @media (max-width: 380px) { h1 { letter-spacing: 0.14em; margin-right: -0.14em; } .tools { gap: 10px; } .tool { padding: 7px 13px 7px 11px; letter-spacing: 0.06em; } .hint { font-size: 12px; letter-spacing: 0.04em; } }
 @media (max-height: 620px) {

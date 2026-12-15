@@ -2,9 +2,10 @@
  *
  * Everything lives in localStorage under "kindred." as JSON.
  *
- *   level, save, stars, rewards          Challenge (level, save and stars are the original keys)
- *   zen.v1.level / .save                 Zen
- *   practice.v1.<tier>.level / .save / .stars / .rewards
+ *   level, best, save, stars, rewards    Challenge (level, save and stars are the original keys)
+ *   zen.v1.level / .best / .save         Zen
+ *   practice.v1.<tier>.level / .best / .save / .stars / .rewards
+ *     (best: the furthest level cleared, kept when you start over)
  *   daily                                the daily deck in progress (original key)
  *   daily.v1.completed                   list of finished dates (UTC), for streaks
  *   daily.v1.stars                       best stars by date
@@ -43,6 +44,12 @@
     const n = store.get(run + 'level', 1);
     return Number.isSafeInteger(n) && n > 0 ? n : 1;
   }
+  // The furthest level cleared in a run. It outlives starting over from level 1.
+  function cleared(store, run) {
+    const best = store.get(run + 'best', 0);
+    return Math.max(Number.isSafeInteger(best) && best > 0 ? best : 0, level(store, run) - 1);
+  }
+  const keepBest = (store, run, n) => store.set(run + 'best', Math.max(cleared(store, run), n));
   const totalStars = (v) => Object.values(object(v)).reduce((sum, n) => sum + (n >= 1 && n <= 3 ? Math.floor(n) : 0), 0);
 
   // Does this board fit this deal? Every card is either on the board once or already home.
@@ -62,7 +69,7 @@
     return home === s.placed;
   }
 
-  const api = { createStore, migrate, level, object, totalStars, validBoard };
+  const api = { createStore, migrate, level, cleared, keepBest, object, totalStars, validBoard };
   root.KindredSaves = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

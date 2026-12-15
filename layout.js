@@ -61,10 +61,37 @@
   // ---------- Card sizes ----------
   // w, h: the table. cols, slots: how many. down: most face-down cards in a
   // column at the start. large: the Large text setting.
-  function boardSize({ w, h, cols, slots, down, large }) {
+  function boardSize(table) {
+    return table.h < 360 && table.w > table.h * 1.9 ? wideSize(table) : tallSize(table);
+  }
+  const labelFor = (cw, large) => clamp((cw / 5) * (large ? 1.1 : 1), MIN_LABEL, large ? 21 : 19);
+
+  // A phone held sideways: the deck and slots stand to the left of the columns,
+  // so every part has the full height to itself and the cards stay readable.
+  function wideSize({ w, h, cols, slots, down, large }) {
+    const g = 7, gap = 10, apart = 26, inner = h - 8; // a little room for a picked-up card
+    let best = null;
+    for (let cw = 110; !best; cw -= 1) {
+      const last = cw <= 34;
+      for (let room = 1; room >= 0 && !best; room -= 0.1) {
+        const ch = cw * (1.25 + 0.2 * room), fs = labelFor(cw, large), sh = clamp(ch * 0.8, 46, 120);
+        const dOff = clamp(ch * (0.08 + 0.05 * room), 6, 20), uOff = Math.max(fs + 5, ch * 0.2);
+        const gridW = cw * cols + g * (cols - 1), sideW = Math.min(w - gridW - apart, Math.max(cw * 2 + g + 130, slots * cw * 1.1 + g * (slots - 1)));
+        const tall = Math.max(ch + gap + sh, ch + dOff * down + uOff * 1.6);
+        // room beside the deck for "0 OF 6 GATHERED", and slots wide enough for a name
+        const broad = sideW >= cw * 2 + g + 96 && (sideW - g * (slots - 1)) / slots >= 46;
+        if ((tall <= inner && broad) || last) best = { wide: true, cw, ch, g, room, label: fs, gap, sh, dOff, uOff, cg: g, sg: g, gridW, sideW };
+      }
+    }
+    best.sw = Math.min((best.sideW - g * (slots - 1)) / slots, best.cw * 1.75);
+    best.colH = inner;
+    return best;
+  }
+
+  function tallSize({ w, h, cols, slots, down, large }) {
     const g = w < 330 ? 5 : w < 400 ? 7 : 9;
     const widest = Math.min(128, (w - g * (cols - 1)) / cols);
-    const label = (cw) => clamp((cw / 5) * (large ? 1.1 : 1), MIN_LABEL, large ? 21 : 19);
+    const label = (cw) => labelFor(cw, large);
     // `room` runs from 0 (snug) to 1.6 (airy): taller cards, wider overlaps and gaps.
     const at = (cw, room) => {
       const fs = label(cw), ch = cw * (1.3 + 0.2 * room);

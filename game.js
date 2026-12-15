@@ -96,7 +96,8 @@
   const hasRewards = () => state.mode === 'challenge' || state.mode === 'practice';
   const bank = () => R.parse(hasRewards() ? store.get(run() + 'rewards', null) : null);
   const begun = (v) => !!v && (v.moves > 0 || !!(v.s && (v.s.placed > 0 || v.s.waste.length)) || !!(v.history && v.history.length));
-  const inProgress = () => !state.complete && (begun(state) || state.slotLeft < EXTRA_SLOTS);
+  // A peek or a wrong guess counts too, so neither is handed back by leaving before the first move.
+  const inProgress = () => !state.complete && (begun(state) || state.slotLeft < EXTRA_SLOTS || state.misses > 0 || state.peekLeft < PEEKS + bank().peeks);
   const completedDays = () => Kit.completedDates(store.get('daily.v1.completed', []));
 
   function loadGame(resume) {
@@ -248,7 +249,8 @@
     shake([slotEl(i), ...ids.map(cardEl)]);
   }
 
-  // Tap a picked card again: send it home if its pile is open.
+  // Tap a picked card again: send it home if its pile is open, or put it back down.
+  // Putting one back is never a wrong guess: nothing was dropped on a pile.
   function autoSend() {
     const { src, ids } = state.sel;
     const c = card(ids[0]);
@@ -256,10 +258,10 @@
     const dest = slots.findIndex((x) => x.cat === (c.kind === 'cat' ? -1 : c.cat));
     if (dest >= 0) return doMove(src, ids, { t: 'slot', i: dest });
     if (c.kind === 'cat') setHint(state.slotLeft ? 'NO EMPTY SLOT · GATHER A PILE OR ADD A SLOT' : 'NO EMPTY SLOT · GATHER A PILE FIRST', true);
-    else miss("ITS PILE ISN'T OPEN YET");
+    else { sfx('tap'); setHint(ids.length > 1 ? "PUT BACK · THEIR PILE ISN'T OPEN YET" : "PUT BACK · ITS PILE ISN'T OPEN YET"); }
     state.sel = null;
     render();
-    shake(ids.map(cardEl));
+    if (c.kind === 'cat') shake(ids.map(cardEl));
   }
 
   function doMove(src, ids, dest) {
@@ -405,7 +407,7 @@
     const open = state.s.slots.find((x) => x.cat !== -1);
     const pile = open ? (state.L.cats[open.cat].mystery && open.words.length < K.MYSTERY_AT ? 'its mystery pile' : titleCase(state.L.cats[open.cat].name)) : 'its pile';
     const [title, text] = [
-      ['1 · Open a pile', move.ids.length ? 'Tap the glowing card with the colored band, then tap an empty slot above it.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
+      ['1 · Open a pile', move.ids.length ? 'Tap the glowing card with the colored band, then tap an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
       ['2 · Bring a word home', move.ids.length ? 'This word belongs to an open pile. Tap it, then tap the pile. Tapping it twice works too.' : `Tap the deck and look for a word that belongs to ${pile}.`],
       ['3 · Uncover the rest', 'Moving a word turns over the card beneath it. Words of one kind can also stack in a column. Fill a pile to gather it and free its slot.'],
     ][g - 1];
@@ -489,8 +491,10 @@
     const { s, L } = state;
     dims = F.boardSize({ w: stage.clientWidth, h: stage.clientHeight, cols: s.cols.length, slots: s.slots.length, down: Math.max(...L.state.down), large: isLarge() });
     const px = { cw: dims.cw, ch: dims.ch, cg: dims.cg, sw: dims.sw, sh: dims.sh, sg: dims.sg, gap: dims.gap, gridW: dims.gridW };
+    if (dims.wide) px.sideW = dims.sideW;
     for (const [k, v] of Object.entries(px)) stage.style.setProperty('--' + k, v.toFixed(2) + 'px');
     stage.classList.toggle('small', dims.cw < 84);
+    stage.classList.toggle('wide', !!dims.wide); // deck and slots beside the columns, not above them
   }
 
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -752,6 +756,7 @@
       keepBest('daily.v1.stars', state.day);
       streakDays = Kit.dailyStats(days).current;
     } else {
+      S.keepBest(store, run(), state.level);
       store.set(run() + 'level', state.level + 1);
       if (hasRewards()) {
         keepBest(run() + 'stars', state.level);
@@ -980,7 +985,7 @@
   }
   function showStats() {
     const days = Kit.dailyStats(completedDays());
-    const cleared = (r) => S.level(store, r) - 1;
+    const cleared = (r) => S.cleared(store, r);
     const runs = ['', ...K.TIERS.map((t) => runOf('practice', t))];
     const bests = runs.map((r) => R.parse(store.get(r + 'rewards', null)));
     const put = {
@@ -1012,6 +1017,7 @@
       const name = { challenge: 'Challenge', zen: 'Zen', practice: `${titleCase(state.tier)} Practice` }[state.mode];
       askConfirm(`Start ${name} over from level 1?`, `Only your place in ${name} is reset. Stars, streaks and the other modes stay as they are.`, 'START OVER', () => {
         store.remove(saveKey());
+        S.keepBest(store, run(), state.level - 1); // My Progress keeps counting the levels cleared before
         store.set(run() + 'level', 1);
         loadGame(false);
         closeMenu();
