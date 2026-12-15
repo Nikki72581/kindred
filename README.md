@@ -7,7 +7,7 @@ Its look (paper tones, Cormorant Garamond, light and dark themes), menu and app 
 ## How to play
 - Every word belongs to one **category**. Gather all of a category's words onto its pile to clear it.
 - **Open a pile** by putting a **category card** (the card with the colored band) on an empty slot. A full pile is gathered and frees its slot. There are fewer slots than categories, so choosing which kind to open is the strategy.
-- **Tap a word, then tap where it goes:** its pile, an empty column, or a word of the same kind in another column. Face-up words of one kind move together. Tap a word **twice** to send it straight to its pile, or to put it back down if that pile isn't open yet.
+- **Drag a word to where it goes,** or tap it and then tap the place: its pile, an empty column, or a word of the same kind in another column. Face-up words of one kind move together. Tap a word **twice** to send it straight to its pile, or to put it back down if that pile isn't open yet.
 - **Tap the deck** to turn a card over. When it runs out, tapping turns the pile back over (no limit).
 - **Mystery piles (? ? ?):** from level 6, every third level hides one category's name. Its name shows once three of its words are in.
 - **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, for a moment) and **Slot** (once per level: opens one more category slot).

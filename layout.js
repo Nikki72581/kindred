@@ -7,13 +7,14 @@
 (function (root) {
   'use strict';
   const MIN_LABEL = 12;  // smallest lettering on a card, wherever the card allows
-  const FONT = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
+  // The words have a face of their own: narrow, open and easy to read when small.
+  const FONT = '"Cabin Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // ---------- Measuring ----------
   const widths = new Map();
   let pen = null;
-  // Width of a text in bold capitals, as a multiple of the font size.
+  // Width of a text in the bold card lettering, as a multiple of the font size.
   function em(text) {
     if (!widths.has(text)) {
       pen = pen || document.createElement('canvas').getContext('2d');
@@ -24,24 +25,25 @@
   }
   const forgetWidths = () => widths.clear(); // once the real font has loaded
 
-  const broken = (word) => { const b = root.KINDRED_BREAKS[word]; return b ? [b[0] + '-', b[1]] : null; };
+  // The word bank is in capitals; cards are easier to read in ordinary writing.
+  const sentence = (text) => text.toLowerCase().replace(/[a-z]/, (m) => m.toUpperCase());
+  const broken = (word) => { const b = root.KINDRED_BREAKS[word.toUpperCase()]; return b ? [word.slice(0, b[0].length) + '-', word.slice(b[0].length)] : null; };
 
   // One word on a card: { lines, size, space }. `space` is the letter spacing in em.
   function fitWord(text, width, max) {
-    const loose = width / (em(text) + 0.06 * text.length), tight = width / (em(text) + 0.01 * text.length);
-    if (loose >= MIN_LABEL) return { lines: [text], size: Math.min(max, loose), space: 0.06 };
-    if (tight >= MIN_LABEL) return { lines: [text], size: Math.min(max, tight), space: 0.01 };
+    const tight = width / (em(text) + 0.01 * text.length);
+    if (tight >= MIN_LABEL + 1) return { lines: [text], size: Math.min(max, tight), space: 0.01 };
     const parts = text.includes(' ') ? text.split(' ') : broken(text);
     if (parts) {
       const size = width / Math.max(...parts.map((p) => em(p) + 0.01 * p.length));
-      if (size > tight) return { lines: parts, size: Math.min(max, MIN_LABEL + 1, size), space: 0.01 };
+      if (size > tight) return { lines: parts, size: Math.min(max, MIN_LABEL + 3, size), space: 0.01 };
     }
     return { lines: [text], size: Math.min(max, tight), space: 0.01 };
   }
 
   // A category name in a box: the largest size whose wrapped lines fit.
   function fitName(text, width, height, max) {
-    const space = 0.05;
+    const space = 0.01;
     const wrap = (size, split) => {
       const fits = (t) => size * (em(t) + space * t.length) <= width;
       const words = text.split(' ').flatMap((w) => (split && !fits(w) && broken(w)) || [w]);
@@ -64,7 +66,7 @@
   function boardSize(table) {
     return table.h < 360 && table.w > table.h * 1.9 ? wideSize(table) : tallSize(table);
   }
-  const labelFor = (cw, large) => clamp((cw / 5) * (large ? 1.1 : 1), MIN_LABEL, large ? 21 : 19);
+  const labelFor = (cw, large) => clamp((cw / 4.3) * (large ? 1.1 : 1), MIN_LABEL + 1, large ? 26 : 23);
 
   // A phone held sideways: the deck and slots stand to the left of the columns,
   // so every part has the full height to itself and the cards stay readable.
@@ -131,7 +133,7 @@
     return out;
   }
 
-  const api = { MIN_LABEL, FONT, clamp, em, forgetWidths, fitWord, fitName, boardSize, squeeze };
+  const api = { MIN_LABEL, FONT, clamp, em, forgetWidths, sentence, fitWord, fitName, boardSize, squeeze };
   root.KindredLayout = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -132,6 +132,7 @@
     state.moves = count(saved && saved.moves, 0);
     state.misses = count(saved && saved.misses, 0);
     state.undosUsed = count(saved && saved.undosUsed, 0);
+    if (state.drag) endDrag();
     Object.assign(state, { sel: null, complete: false, peeking: false, fresh: !saved, sealing: {}, revealSlot: -1, hint: null });
     $('peekLine').hidden = true;
     if (!saved) store.remove(saveKey());
@@ -241,12 +242,16 @@
     }
     const err = K.placeError(state.L, state.s, sel.ids, { t: 'slot', i });
     if (!err) return doMove(sel.src, sel.ids, { t: 'slot', i });
-    if (err === 'wrong-kind') miss(sel.ids.length > 1 ? "THOSE AREN'T THIS KIND" : 'NOT THIS KIND · TRY ANOTHER PILE');
-    else setHint(err === 'needs-category' ? 'AN EMPTY SLOT NEEDS A CATEGORY CARD' : 'THIS PILE IS ALREADY OPEN', true);
+    refuse(sel.ids, err);
     const { ids } = sel;
     state.sel = null;
     render();
     shake([slotEl(i), ...ids.map(cardEl)]);
+  }
+  // Why a slot won't take these cards. Only a word on another kind's pile is a wrong guess.
+  function refuse(ids, err) {
+    if (err === 'wrong-kind') miss(ids.length > 1 ? "THOSE AREN'T THIS KIND" : 'NOT THIS KIND · TRY ANOTHER PILE');
+    else setHint(err === 'needs-category' ? 'AN EMPTY SLOT NEEDS A CATEGORY CARD' : 'THIS PILE IS ALREADY OPEN', true);
   }
 
   // Tap a picked card again: send it home if its pile is open, or put it back down.
@@ -264,13 +269,14 @@
     if (c.kind === 'cat') shake(ids.map(cardEl));
   }
 
-  function doMove(src, ids, dest) {
+  // `from`: where the cards were let go, when they were dragged.
+  function doMove(src, ids, dest, from) {
     const { L, s } = state;
     snapshot();
-    const before = capture();
+    const before = capture(from);
     const toPile = dest.t === 'slot';
     // Cards headed to a pile leave the board: fly a copy of each there.
-    const ghosts = toPile ? ids.map((id) => { const el = cardEl(id); return el && { node: el.cloneNode(true), rect: el.getBoundingClientRect() }; }).filter(Boolean) : [];
+    const ghosts = toPile ? ids.map((id) => { const el = cardEl(id); return el && { node: el.cloneNode(true), rect: from ? from.get(id) : el.getBoundingClientRect() }; }).filter(Boolean) : [];
     const opening = toPile && s.slots[dest.i].cat === -1;
     const res = K.applyMove(L, s, src, ids, dest);
     state.moves++;
@@ -311,7 +317,7 @@
     }
   }
 
-  const canPlay = () => !state.paused && !state.complete && !!state.s;
+  const canPlay = () => !state.paused && !state.complete && !!state.s && !state.drag;
   const undosLeft = () => (isZen() ? Infinity : state.undoLeft);
   const peeksLeft = () => (isZen() ? Infinity : state.peekLeft);
 
@@ -407,8 +413,8 @@
     const open = state.s.slots.find((x) => x.cat !== -1);
     const pile = open ? (state.L.cats[open.cat].mystery && open.words.length < K.MYSTERY_AT ? 'its mystery pile' : titleCase(state.L.cats[open.cat].name)) : 'its pile';
     const [title, text] = [
-      ['1 · Open a pile', move.ids.length ? 'Tap the glowing card with the colored band, then tap an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
-      ['2 · Bring a word home', move.ids.length ? 'This word belongs to an open pile. Tap it, then tap the pile. Tapping it twice works too.' : `Tap the deck and look for a word that belongs to ${pile}.`],
+      ['1 · Open a pile', move.ids.length ? 'Drag the glowing card with the colored band to an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
+      ['2 · Bring a word home', move.ids.length ? 'This word belongs to an open pile. Drag it there. You can also tap it, then tap the pile.' : `Tap the deck and look for a word that belongs to ${pile}.`],
       ['3 · Uncover the rest', 'Moving a word turns over the card beneath it. Words of one kind can also stack in a column. Fill a pile to gather it and free its slot.'],
     ][g - 1];
     $('guideTitle').textContent = title;
@@ -442,8 +448,8 @@
     if (flash) hintTimer = setTimeout(() => hintEl.classList.remove('flash'), 1600);
   }
   function defaultHint() {
-    if (state.mode === 'challenge' && state.level === 1 && state.s.placed === 0) return 'PUT A CATEGORY CARD ON AN EMPTY SLOT';
-    return 'TAP A WORD · THEN TAP WHERE IT BELONGS';
+    if (state.mode === 'challenge' && state.level === 1 && state.s.placed === 0) return 'DRAG A CATEGORY CARD TO AN EMPTY SLOT';
+    return 'DRAG OR TAP A WORD TO ITS PLACE';
   }
   function levelLabel() {
     if (state.mode === 'daily') return `DAILY DECK · ${prettyDay(state.day).toUpperCase()}`;
@@ -504,9 +510,9 @@
     return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
   }
   const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
-  const wordFit = (text) => F.fitWord(text, dims.cw - 6, dims.label);
+  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 12, dims.label);
   // The lettering on a covered card, sized for the strip that sticks out. Only Peek shows a covered category.
-  const stripFit = (c) => (c.kind === 'word' ? wordFit(c.text) : F.fitName(state.L.cats[c.cat].mystery ? '? ? ?' : c.text, dims.cw - 6, 42, F.MIN_LABEL + 1));
+  const stripFit = (c) => (c.kind === 'word' ? wordFit(c.text) : F.fitName(state.L.cats[c.cat].mystery ? '? ? ?' : F.sentence(c.text), dims.cw - 6, 42, F.MIN_LABEL + 1));
 
   // strip: how much of a covered card shows. y: its place in the column.
   function cardHtml(id, { down, top, y = 0, strip, style = '' }) {
@@ -514,14 +520,14 @@
     const at = `top:${y.toFixed(1)}px;${strip ? `--strip:${strip.toFixed(1)}px;` : ''}${style}`;
     if (down && !state.peeking) return `<div class="kcard down" data-id="${id}" style="${at}" role="img" aria-label="Face-down card"></div>`;
     const picked = state.sel && state.sel.ids.includes(id);
-    const cls = ['kcard', c.kind, top && 'is-top', picked && 'sel', down && 'peeking'].filter(Boolean).join(' ');
+    const cls = ['kcard', c.kind, top && 'is-top', picked && 'sel', state.drag && state.drag.ids.includes(id) && 'away', down && 'peeking'].filter(Boolean).join(' ');
     const tag = down ? 'div' : 'button', aria = picked ? ', picked up' : '';
     if (c.kind === 'cat') {
-      const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : c.text, n = state.L.need[c.cat];
-      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 12, dims.ch * 0.58, dims.label + 1);
-      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="band">${label(fit, 'name')}</span><span class="foot"><b>${n}</b>${dims.cw >= 78 ? ' WORDS' : ''}</span></${tag}>`;
+      const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : F.sentence(c.text), n = state.L.need[c.cat];
+      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.58, dims.label + 1);
+      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="band">${label(fit, 'name')}</span><span class="foot"><b>${n}</b>${dims.cw >= 62 ? ' words' : ''}</span></${tag}>`;
     }
-    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(c.text)}${aria}">${label(wordFit(c.text), 'w')}<i class="mark"></i></${tag}>`;
+    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${aria}">${label(wordFit(c.text), 'w')}<i class="mark"></i></${tag}>`;
   }
 
   function renderDeck() {
@@ -543,30 +549,30 @@
   }
 
   function renderSlots() {
-    const { s, L, sel } = state, now = performance.now();
+    const { s, L } = state, sel = state.sel || state.drag, now = performance.now();
     const { sw, sh } = dims;
     $('slots').innerHTML = s.slots.map((slot, i) => {
       const seal = state.sealing[i];
       if (seal && now < seal.until) {
-        const { name } = L.cats[seal.cat];
+        const name = F.sentence(L.cats[seal.cat].name);
         return `<button class="slot sealed" data-slot="${i}" style="${bandVars(seal.cat)}" aria-label="${esc(name)} gathered"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>${label(F.fitName(name, sw - 12, sh * 0.6, dims.label), 'name')}</button>`;
       }
       if (slot.cat === -1) {
         const takes = sel && card(sel.ids[0]).kind === 'cat';
         return `<button class="slot empty${takes ? ' target' : ''}" data-slot="${i}" aria-label="Empty slot. Put a category card here."><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg>${sw >= 78 ? '<p>CATEGORY</p>' : ''}</button>`;
       }
-      const { name } = L.cats[slot.cat], hidden = isHidden(slot.cat);
+      const name = F.sentence(L.cats[slot.cat].name), hidden = isHidden(slot.cat);
       const n = slot.words.length, need = L.need[slot.cat];
-      const last = n ? card(slot.words[n - 1]).text : '';
+      const last = n ? F.sentence(card(slot.words[n - 1]).text) : '';
       const cls = ['slot', 'open', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
       const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
-        + `<span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 10, sh * 0.5 - 4, dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, Math.min(dims.label, 15)), 'w') : ''}</span>${foot}</button>`;
+        + `<span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 10, sh * 0.5 - 4, dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, Math.min(dims.label, 18)), 'w') : ''}</span>${foot}</button>`;
     }).join('');
   }
 
   function renderCols() {
-    const { s, sel } = state;
+    const { s } = state, sel = state.sel || state.drag;
     $('cols').innerHTML = s.cols.map((col, i) => {
       const d = s.down[i];
       // How much of each covered card shows: enough for its word.
@@ -615,6 +621,7 @@
       const back = (spot.id && cardEl(spot.id)) || (spot.slot && slotEl(spot.slot)) || (spot.col && stage.querySelector(`[data-col="${spot.col}"] .is-top, [data-col="${spot.col}"] .col-empty`)) || (spot.waste && $('waste').lastElementChild) || $('stock');
       back.focus({ preventScroll: true });
     }
+    if (state.drag) showOver();
     if (before) animateFrom(before);
   }
 
@@ -625,10 +632,11 @@
   const move = (el, frames, opts) => (reduceMotion.matches || !el ? null : el.animate(frames, opts));
 
   // Where every card is now, so the next render can slide them from there.
-  function capture() {
+  function capture(from) {
     const m = new Map();
     stage.querySelectorAll('[data-id]').forEach((el) => m.set(el.dataset.id, { rect: el.getBoundingClientRect(), down: el.classList.contains('down') }));
     m.set('stock', { rect: $('stock').getBoundingClientRect(), down: true });
+    if (from) from.forEach((rect, id) => m.set(String(id), { rect, down: false }));
     return m;
   }
   // Turn a card face up as it travels from dx, dy: its back shows for the first half.
@@ -671,7 +679,7 @@
     const t = target.getBoundingClientRect(), box = stage.getBoundingClientRect();
     const time = 400 + (ghosts.length - 1) * 55;
     ghosts.forEach(({ node: n, rect }, k) => {
-      n.classList.remove('sel', 'hinted');
+      n.classList.remove('sel', 'hinted', 'away');
       n.classList.add('flyer', 'is-top');
       n.removeAttribute('data-id');
       n.inert = true;
@@ -724,7 +732,138 @@
     if (!e.target.closest('label[data-haptic-tick]')) return e.target;
     return document.elementsFromPoint(e.clientX, e.clientY).find((el) => stage.contains(el) && !el.closest('label[data-haptic-tick]')) || stage;
   }
+
+  // Dragging. A press becomes a drag once the finger has moved a little; until
+  // then it is still a tap, so both ways of playing work all the time. Every
+  // face-up card that could be picked up can be dragged, with the words that
+  // belong to it, and follows the same rules as a tap.
+  let press = null, swallowClick = false;
+  const DRAG_FROM = { mouse: 5, touch: 8 }; // pixels
+  function sourceAt(t) {
+    if (t.closest('#waste .kcard:not(.under)')) return { t: 'waste' };
+    const col = t.closest('.col'), c = t.closest('.kcard:not(.down):not(.peeking)');
+    if (!col || !c) return null;
+    const i = +col.dataset.col;
+    return K.topRun(state.L, state.s, i).includes(+c.dataset.id) ? { t: 'col', i } : null;
+  }
+  stage.addEventListener('pointerdown', (e) => {
+    swallowClick = false;
+    if (press || !canPlay() || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const src = sourceAt(tapped(e));
+    if (src) press = { id: e.pointerId, x: e.clientX, y: e.clientY, src, mouse: e.pointerType === 'mouse' };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!press || press.id !== e.pointerId) return;
+    if (!state.drag) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_FROM[press.mouse ? 'mouse' : 'touch']) return;
+      if (!canPlay()) { press = null; return; }
+      startDrag(e);
+    }
+    if (state.drag) moveDrag(e);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!press || press.id !== e.pointerId) return;
+    press = null;
+    if (!state.drag) return;
+    moveDrag(e);
+    swallowClick = true; // the browser may still call this a click
+    drop();
+  });
+  window.addEventListener('pointercancel', (e) => { if (press && press.id === e.pointerId) cancelDrag(); });
+  window.addEventListener('blur', () => cancelDrag());
+
+  function startDrag(e) {
+    const ids = K.sourceIds(state.L, state.s, press.src);
+    if (!ids.length) { press = null; return; }
+    Sound.wake();
+    const layer = document.createElement('div');
+    layer.className = 'drag-layer';
+    layer.inert = true;
+    const box = stage.getBoundingClientRect();
+    const cards = ids.map((id) => {
+      const el = cardEl(id), rect = el.getBoundingClientRect(), n = el.cloneNode(true);
+      n.getAnimations().forEach((a) => a.cancel());
+      n.classList.remove('sel', 'hinted');
+      n.removeAttribute('data-id');
+      Object.assign(n.style, { left: rect.left - box.left + 'px', top: rect.top - box.top + 'px', width: rect.width + 'px' });
+      layer.append(n);
+      return { id, rect };
+    });
+    // Tilt and grow around the point that is held.
+    layer.style.transformOrigin = `${press.x - box.left}px ${press.y - box.top}px`;
+    stage.append(layer);
+    Object.assign(state, { sel: null, hint: null, drag: { ids, src: press.src, layer, cards, x: press.x, y: press.y, dx: 0, dy: 0, tilt: 0, last: e.clientX, over: null } });
+    try { stage.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+    sfx('tap');
+    render();
+    setHint(card(ids[0]).kind === 'cat' ? 'DROP IT ON AN EMPTY SLOT' : ids.length > 1 ? `${ids.length} WORDS OF ONE KIND` : 'DROP IT WHERE IT BELONGS');
+  }
+  function moveDrag(e) {
+    const d = state.drag;
+    d.px = e.clientX; d.py = e.clientY;
+    d.dx = e.clientX - d.x;
+    d.dy = e.clientY - d.y - (press && !press.mouse || d.raised ? 16 : 0); // a finger would cover the word
+    if (press && !press.mouse) d.raised = true;
+    if (!reduceMotion.matches) d.tilt = d.tilt * 0.8 + Math.max(-7, Math.min(7, (e.clientX - d.last) * 0.5)) * 0.2;
+    d.last = e.clientX;
+    d.layer.style.transform = `translate(${d.dx}px, ${d.dy}px) rotate(${d.tilt.toFixed(2)}deg) scale(1.04)`;
+    const over = dropTarget(d);
+    if (over && d.over && over.t === d.over.t && over.i === d.over.i || over === d.over) return;
+    d.over = over;
+    showOver();
+  }
+  // What the cards would land on: the place under the pointer, or failing that
+  // the one the held card covers most. Its own column doesn't count.
+  function dropTarget(d) {
+    const r = d.cards[0].rect, x0 = r.left + d.dx, y0 = r.top + d.dy;
+    let best = null, most = 0.22 * r.width * r.height;
+    const places = [...stage.querySelectorAll('.slot')].map((el) => [el, { t: 'slot', i: +el.dataset.slot }])
+      .concat([...stage.querySelectorAll('.col')].map((el) => [el, { t: 'col', i: +el.dataset.col }]));
+    for (const [el, dest] of places) {
+      if (sameSrc(d.src, dest)) continue;
+      const b = el.getBoundingClientRect();
+      if (d.px >= b.left && d.px <= b.right && d.py >= b.top && d.py <= b.bottom) return dest;
+      const shared = Math.max(0, Math.min(b.right, x0 + r.width) - Math.max(b.left, x0)) * Math.max(0, Math.min(b.bottom, y0 + r.height) - Math.max(b.top, y0));
+      if (shared > most) { most = shared; best = dest; }
+    }
+    return best;
+  }
+  function showOver() {
+    stage.querySelectorAll('.over').forEach((el) => el.classList.remove('over'));
+    const o = state.drag && state.drag.over;
+    if (!o) return;
+    const el = o.t === 'slot' ? slotEl(o.i) : stage.querySelector(`[data-col="${o.i}"] .is-top, [data-col="${o.i}"] .col-empty`);
+    if (el) el.classList.add('over');
+  }
+  // Put the carried cards away; returns where they were.
+  function endDrag() {
+    const d = state.drag;
+    const from = new Map(d.cards.map(({ id, rect: r }) => [id, new DOMRect(r.left + d.dx, r.top + d.dy, r.width, r.height)]));
+    d.layer.remove();
+    state.drag = null;
+    press = null;
+    return from;
+  }
+  function cancelDrag() {
+    press = null;
+    if (!state.drag) return;
+    const from = endDrag();
+    render(capture(from));
+    setHint(defaultHint());
+  }
+  function drop() {
+    const { src, ids, over } = state.drag;
+    if (!over) { cancelDrag(); return; }
+    const err = K.placeError(state.L, state.s, ids, over), from = endDrag();
+    if (!err) { doMove(src, ids, over, from); return; }
+    if (over.t === 'slot') refuse(ids, err);
+    else setHint(card(ids[0]).kind === 'cat' ? 'A CATEGORY CARD GOES ON AN EMPTY SLOT' : 'A WORD ONLY STACKS ON ITS OWN KIND', true);
+    render(capture(from)); // they slide back
+    if (over.t === 'slot') shake([slotEl(over.i)]);
+  }
+
   stage.addEventListener('click', (e) => {
+    if (swallowClick) { swallowClick = false; return; }
     if (!canPlay()) return;
     Sound.wake();
     const t = tapped(e);
@@ -796,7 +935,7 @@
     renderBadges(result);
 
     $('gathered').classList.toggle('many', L.cats.length > 4);
-    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(c.name)}</b><p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p></div>`).join('');
+    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(F.sentence(c.name))}</b><p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p></div>`).join('');
     $('doneStats').textContent = isZen() ? '' : [plural(state.moves, 'MOVE', 'MOVES'), plural(state.misses, 'MISS', 'MISSES'), plural(state.undosUsed, 'UNDO', 'UNDOS')].join(' · ');
     $('nextBtn').textContent = daily ? 'BACK TO MENU' : 'NEXT LEVEL';
     $('done').hidden = false;
@@ -935,6 +1074,7 @@
     if (moveFocus && target) target.focus({ preventScroll: true });
   }
   function openMenu() {
+    cancelDrag();
     if (!menuEl.hidden || state.complete) return;
     state.paused = true;
     saveNow();
@@ -1037,7 +1177,7 @@
       if (!$('done').hidden || !$('installSheet').hidden) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
-        if (menuEl.hidden) { if (state.sel) clearSel(); else openMenu(); } else if ($('menuMain').hidden) { refreshMain(); showPane('menuMain'); } else closeMenu();
+        if (menuEl.hidden) { if (state.drag) cancelDrag(); else if (state.sel) clearSel(); else openMenu(); } else if ($('menuMain').hidden) { refreshMain(); showPane('menuMain'); } else closeMenu();
       } else if ((e.metaKey || e.ctrlKey) && key === 'z') { e.preventDefault(); undo(); } else if (key === 'h' && !e.metaKey && !e.ctrlKey && menuEl.hidden) showHint();
     });
   }
