@@ -4,10 +4,11 @@
  * A level picks a few categories and 4–6 words from each.
  *
  * Rules for adding categories:
- * - Every word must be unique across the whole bank (tests/words.test.mjs checks).
+ * - Every word must be unique across the whole bank (tests/levels.test.mjs checks).
  * - A word should clearly belong to its own category. A word that only
  *   *looks* like it fits another one is fine; that's the puzzle.
  * - Keep words to 11 letters or fewer so they fit on a card.
+ * - A word of 7 letters or more also needs a break in KINDRED_BREAKS below.
  * - "___" in a name marks a fill-in-the-blank category, e.g. "___ STONE"
  *   holds MILE, KEY, CORNER (milestone, keystone, cornerstone).
  */
@@ -75,3 +76,21 @@ window.KINDRED_WORDS = [
   { name: 'BEDTIME', words: ['PILLOW', 'BLANKET', 'PAJAMAS', 'LULLABY', 'NIGHTLIGHT', 'SLIPPERS', 'YAWN'] },
   { name: 'MAGIC SHOW', words: ['WAND', 'RABBIT', 'TOP HAT', 'CAPE', 'TRAPDOOR', 'ILLUSION', 'ABRACADABRA'] },
 ];
+
+/* Where a long word may break onto a second line when the card is narrow
+ * (small phones with five columns). Every word of 7 letters or more, in the
+ * lists and in the category names, has one.
+ */
+window.KINDRED_BREAKS = Object.fromEntries(`
+FIRE-FLY LAN-TERN LIGHT-HOUSE STEP-PING DRIFT-WOOD ORI-GAMI QUILL-ING COL-LAGE DECOU-PAGE KIRI-GAMI SCRAP-BOOK CON-FETTI
+ORE-GANO ROSE-MARY CERU-LEAN SAP-PHIRE SPAT-ULA COLAN-DER KIT-CHEN DRIZ-ZLE THUN-DER WEA-THER SPAR-ROW KNIT-TING CHED-DAR
+GRU-YERE RICOT-TA CHEE-SES PAP-RIKA SAF-FRON TUR-MERIC CINNA-MON EC-LIPSE FOX-TROT UKU-LELE INSTRU-MENTS EMER-ALD AME-THYST
+GEM-STONES FLAN-NEL FAB-RICS FU-SILLI RIGA-TONI LIN-GUINE RAVI-OLI GNOC-CHI PRUN-ERS WHEEL-BARROW ES-PRESSO COR-TADO
+AMERI-CANO MAC-CHIATO PRO-PELLER CAROU-SEL TUR-BINE DREI-DEL DRAW-BRIDGE RAM-PART DUN-GEON BA-GUETTE BRI-OCHE FOCAC-CIA
+SOUR-DOUGH CIA-BATTA APRI-COT HEXA-GON RHOM-BUS TRI-ANGLE CRES-CENT ROOI-BOS DARJEE-LING CRIB-BAGE CANAS-TA SOLI-TAIRE
+MOUN-TAIN SNOW-MAN STA-PLER ENVE-LOPE PAPER-CLIP SUP-PLIES OCTO-PUS DOL-PHIN MANA-TEE CREA-TURES FLOW-ERS CHAP-TER PREF-ACE
+GLOSS-ARY FOOT-NOTE BEE-HIVE VEGE-TABLES PORT-HOLE CHECK-MATE STALE-MATE CRIM-SON SCAR-LET WHIS-PER BAL-LOON FRIS-BEE
+PARA-CHUTE MID-NIGHT TWI-LIGHT EVE-NING LIMER-ICK VILLA-NELLE CAMP-FIRE COM-PASS CAN-TEEN HAM-MOCK BACK-PACK CAMP-ING
+SPRIN-KLES FROST-ING MER-INGUE LET-TERS ESTU-ARY STET-SON BALL-POINT WRI-TING MUSH-ROOM PINE-CONE TOAD-STOOL PISTA-CHIO
+HAZEL-NUT BLAN-KET PAJA-MAS LULLA-BY NIGHT-LIGHT SLIP-PERS BED-TIME TRAP-DOOR ILLU-SION ABRACA-DABRA
+`.trim().split(/\s+/).map((w) => [w.replace('-', ''), w.split('-')]));

@@ -22,6 +22,8 @@
   'use strict';
 
   // Category colors, from Sandfall's palettes. `ink` is the text on the band.
+  // A deal picks colors by their place in this list ("tone"); the theme decides
+  // what each tone looks like on screen (see looks.js).
   const PALETTE = [
     { bg: '#7eaea3', ink: '#1d3a33' },
     { bg: '#eba65d', ink: '#3c2a14' },
@@ -77,6 +79,23 @@
     return { cats: 5, words: 5, slots: 3, cols: [3, 4, 4, 5], mystery: true };
   }
 
+  // Practice: a fixed difficulty, as many deals as you like. Change a tier here
+  // and run the tests: they check every tier can still be dealt and won.
+  // mystery: how many categories hide their name.
+  const TIERS = ['easy', 'medium', 'hard', 'expert', 'extreme'];
+  const PRACTICE = {
+    easy: { cats: 4, words: 4, slots: 3, cols: [2, 3, 3, 4], mystery: 0 },
+    medium: { cats: 5, words: 5, slots: 3, cols: [3, 4, 4, 5], mystery: 0 },
+    hard: { cats: 6, words: 5, slots: 3, cols: [4, 4, 5, 5, 6], mystery: 1 },
+    expert: { cats: 6, words: 6, slots: 3, cols: [4, 5, 5, 6, 6], mystery: 2 },
+    extreme: { cats: 7, words: 6, slots: 3, cols: [5, 5, 6, 6, 7], mystery: 3 },
+  };
+  const practiceSpec = (tier) => ({ ...PRACTICE[tier], cols: PRACTICE[tier].cols.slice() });
+
+  // The seed decides the deal, so the same level or day is the same for everyone.
+  const dailySeed = (day) => hashString('daily:' + day);
+  const practiceSeed = (tier, n) => hashString(`practice:${tier}:${n}`);
+
   // Deal a level. Returns { cats, cards, state }. Tries seeds until the
   // solver can finish the deal, so every level can be won.
   function buildLevel(bank, spec, seed, solveLimit = 40000) {
@@ -84,12 +103,13 @@
       const r = rng(seed * 7919 + attempt * 104729 + 17);
       const picks = shuffle(bank.map((_, i) => i), r).slice(0, spec.cats);
       const colors = shuffle(PALETTE.slice(), r);
-      const mysteryIdx = spec.mystery ? Math.floor(r() * spec.cats) : -1;
+      const mysteries = new Set();
+      while (mysteries.size < Number(spec.mystery)) mysteries.add(Math.floor(r() * spec.cats));
       const cats = picks.map((b, i) => ({
         name: bank[b].name,
         words: shuffle(bank[b].words.slice(), r).slice(0, spec.words),
-        color: colors[i % colors.length],
-        mystery: i === mysteryIdx,
+        tone: PALETTE.indexOf(colors[i % colors.length]),
+        mystery: mysteries.has(i),
       }));
       const cards = [];
       cats.forEach((c, ci) => {
@@ -288,7 +308,7 @@
     return { ok, moves: ok ? path.slice() : [], proved: !ok && nodes <= limit, nodes };
   }
 
-  const api = { PALETTE, MYSTERY_AT, rng, shuffle, hashString, levelSpec, dailySpec, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
+  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
   root.KindredCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
