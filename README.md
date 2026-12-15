@@ -42,6 +42,8 @@ To restyle one, change its colors in `looks.js`, its card back or shapes in `art
 
 **Saving:** progress saves after every move and whenever you switch away, so reopening picks up where you left off. Saves from before there were modes carry over: the old level, stars and level in progress are Challenge, and the last finished daily counts toward the streak. `saves.js` lists every key.
 
+**The new address:** players on the old address (kindred-three-coral.vercel.app) are taken to kindred.cozyhillgames.com with their progress. `move-home.js` does this before the game starts, and never replaces further progress with less. The old saves stay where they are as a backup, and copies installed on a home screen are left alone.
+
 Plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
 
 ## Files
@@ -55,6 +57,7 @@ Plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
 | `words.js` | The word bank: 62 categories, 7 words each, and where long words may break |
 | `core.js` | Rules, deals, practice tiers and solver |
 | `rewards.js` | Stars, extras and streaks of perfect levels |
+| `move-home.js` | The move from the old address: addresses, and how two saves are merged |
 | `saves.js` | Where progress is kept, moving old saves over, checking a save fits its deal |
 | `looks.js` | Theme colors |
 | `art.js` | Card backs, the mark on each card, celebration shapes |
@@ -97,8 +100,9 @@ Edit `words.js`. Each word must appear only once in the whole bank, and should b
 node tests/levels.test.mjs
 node tests/progress.test.mjs
 node tests/looks.test.mjs
+node tests/move-home.test.mjs
 ```
-The first checks the word bank, that levels are still the same deals, and that 200 levels, two years of daily decks and every practice tier can be won. The second covers stars, extras, streaks and old saves. The third checks contrast and category colors in every theme.
+The first checks the word bank, that levels are still the same deals, and that 200 levels, two years of daily decks and every practice tier can be won. The second covers stars, extras, streaks and old saves. The third checks contrast and category colors in every theme. The fourth checks that moving to the new address never loses progress.
 
 ## Run locally
 ```
