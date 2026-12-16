@@ -10,13 +10,13 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=9', '/shared.css?v=9', '/style.css?v=9',
-  '/shared.js?v=9', '/words.js?v=9', '/core.js?v=9', '/rewards.js?v=9', '/saves.js?v=9', '/looks.js?v=9',
-  '/art.js?v=9', '/layout.js?v=9', '/fx.js?v=9', '/sound.js?v=9', '/game.js?v=9', '/more-games.js?v=9', '/more-games.css?v=9', '/pwa.js?v=9',
-  '/manifest.webmanifest', '/favicon.svg',
+  '/', '/index.html', '/move-home.js?v=10', '/shared.css?v=10', '/style.css?v=10',
+  '/shared.js?v=10', '/words.js?v=10', '/core.js?v=10', '/rewards.js?v=10', '/saves.js?v=10', '/looks.js?v=10',
+  '/art.js?v=10', '/layout.js?v=10', '/fx.js?v=10', '/sound.js?v=10', '/game.js?v=10', '/more-games.js?v=10', '/more-games.css?v=10', '/pwa.js?v=10',
+  '/fonts/ManropeVariable.ttf', '/manifest.webmanifest', '/favicon.svg',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
   '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg', '/icons/games/spheresweeper.svg',
 ];
