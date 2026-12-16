@@ -1,0 +1,2 @@
+# Cozy Hill modernization preview
+Shared Manrope UI, tighter hierarchy, quieter controls, atmospheric default palette, all existing theme art and save IDs preserved. Refined satin card finish, category borders and shadows; keep word font/measurements, deal and input behavior unchanged. Static labels use sentence case; dynamic labels may still need refinement. Font is locally bundled and precached. Review all themes, light/dark, reduced motion, keyboard, large text, narrow screens, offline and existing saves. No full browser test performed.
