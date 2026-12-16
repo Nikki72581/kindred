@@ -45,9 +45,9 @@ function winnable(L, what) {
   }
   if (!K.isWon(s)) bad(what, 'solution does not finish');
 }
-function deal(spec, seed, what) {
+function deal(spec, seed, what, picks) {
   const a = Date.now();
-  const L = K.buildLevel(bank, spec, seed);
+  const L = K.buildLevel(bank, spec, seed, undefined, picks);
   worst = Math.max(worst, Date.now() - a);
   if (L.cats.filter((c) => c.mystery).length !== Number(spec.mystery)) bad(what, 'wrong number of mysteries');
   if (new Set(L.cats.map((c) => c.tone)).size !== L.cats.length) bad(what, 'two categories share a color');
@@ -60,11 +60,27 @@ for (let n = 1; n <= 200; n++) {
 }
 // Fingerprint of levels 1 to 200 from the first release. People are part-way
 // through these, so a level number must always be the same deal.
-if (K.hashString(signature) !== 1894723194) bad('Challenge levels are no longer the same deals');
+// These are the first way of choosing categories (deal 1). Saves begun with it still need it.
+if (K.hashString(signature) !== 1894723194) bad('levels begun before deal 2 are no longer the same deals');
+let signature2 = '';
+const lastSeen = new Map();
+for (let n = 1; n <= 400; n++) {
+  const picks = K.levelPicks(bank.length, n);
+  if (picks.length !== K.levelSpec(n).cats || new Set(picks).size !== picks.length) bad('odd categories for level', n, picks);
+  for (const p of picks) {
+    if (n - (lastSeen.get(p) ?? -9) < 5) bad(bank[p].name, 'comes back too soon: levels', lastSeen.get(p), 'and', n);
+    lastSeen.set(p, n);
+  }
+  if (n > 200) continue;
+  const L = deal(K.levelSpec(n), n, `level ${n}`, picks);
+  signature2 += JSON.stringify([L.cats.map((c) => [c.name, c.words, K.PALETTE[c.tone].bg, c.mystery]), L.state, L.par]);
+}
+if (lastSeen.size !== bank.length) bad('some categories are never dealt');
+if (K.hashString(signature2) !== 3302103525) bad('levels are no longer the same deals', K.hashString(signature2));
 for (let d = 0; d < 730; d++) {
   const day = new Date(Date.UTC(2026, 11, 1) + d * 864e5).toISOString().slice(0, 10);
   deal(K.dailySpec(), K.dailySeed(day), `daily ${day}`);
 }
 for (const tier of K.TIERS) for (let n = 1; n <= 150; n++) deal(K.practiceSpec(tier), K.practiceSeed(tier, n), `${tier} ${n}`);
-console.log(`${bank.length} categories, ${seen.size} words. ${200 + 730 + 750} deals checked in ${Date.now() - t0} ms (slowest ${worst} ms).`);
+console.log(`${bank.length} categories, ${seen.size} words. ${400 + 730 + 750} deals checked in ${Date.now() - t0} ms (slowest ${worst} ms).`);
 process.exit(fail ? 1 : 0);

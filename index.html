@@ -17,9 +17,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Cabin+Condensed:wght@700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="shared.css?v=7" />
-  <link rel="stylesheet" href="style.css?v=7" />
-  <link rel="stylesheet" href="more-games.css?v=7" />
+  <link rel="stylesheet" href="shared.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="stylesheet" href="more-games.css?v=10" />
+  <!-- Old address to new address, with the player's progress. Must run before anything reads the saves. -->
+  <script src="move-home.js?v=10"></script>
   <script>
     // Theme, light or dark, and text size, all before the first paint so nothing flashes.
     try {
@@ -43,8 +45,8 @@
           <button class="icon-btn" id="hintBtn" aria-label="Show a hint" title="Hint"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
         </div>
         <div class="titles">
-          <h1>KINDRED</h1>
-          <p class="sub" id="sub">LEVEL 1</p>
+          <h1>Kindred</h1>
+          <p class="sub" id="sub">Level 1</p>
         </div>
         <div class="actions">
           <button class="icon-btn" id="soundBtn" aria-label="Turn sound off" title="Sound">
@@ -65,7 +67,7 @@
 
       <aside class="guide" id="guide" hidden aria-live="polite">
         <div><h2 id="guideTitle"></h2><p id="guideText"></p></div>
-        <button type="button" class="guide-skip" id="guideSkip">SKIP</button>
+        <button type="button" class="guide-skip" id="guideSkip">Skip</button>
       </aside>
 
       <!-- The board is drawn by game.js -->
@@ -87,9 +89,9 @@
       <p class="hint" id="hint" role="status" aria-live="polite"></p>
 
       <div class="tools">
-        <button class="tool" id="undoBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/></svg><span>UNDO</span><b class="tool-count" id="undoCount">5</b></button>
-        <button class="tool" id="peekBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><span>PEEK</span><b class="tool-count" id="peekCount">2</b></button>
-        <button class="tool" id="slotBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg><span>SLOT</span><b class="tool-count" id="slotCount">1</b></button>
+        <button class="tool" id="undoBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/></svg><span>Undo</span><b class="tool-count" id="undoCount">5</b></button>
+        <button class="tool" id="peekBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><span>Peek</span><b class="tool-count" id="peekCount">2</b></button>
+        <button class="tool" id="slotBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 9v6M9 12h6"/></svg><span>Slot</span><b class="tool-count" id="slotCount">1</b></button>
       </div>
     </div>
 
@@ -100,57 +102,57 @@
     <section class="menu" id="menu" hidden>
       <div class="menu-pane" id="menuMain">
         <img class="menu-logo" src="icons/icon.svg" alt="" />
-        <h2 class="menu-title">KINDRED</h2>
-        <p class="menu-tag" id="menuTag">A CALM WORD SOLITAIRE</p>
+        <h2 class="menu-title">Kindred</h2>
+        <p class="menu-tag" id="menuTag">A calm word solitaire</p>
         <div class="seg mode-picker" id="modePicker" role="group" aria-label="Game mode">
-          <button type="button" data-mode="challenge" aria-pressed="true">CHALLENGE</button><button type="button" data-mode="zen" aria-pressed="false">ZEN</button><button type="button" data-mode="daily" aria-pressed="false">DAILY</button><button type="button" data-mode="practice" aria-pressed="false">PRACTICE</button>
+          <button type="button" data-mode="challenge" aria-pressed="true">Challenge</button><button type="button" data-mode="zen" aria-pressed="false">Zen</button><button type="button" data-mode="daily" aria-pressed="false">Daily</button><button type="button" data-mode="practice" aria-pressed="false">Practice</button>
         </div>
         <p class="mode-description" id="modeDescription"></p>
         <label class="practice-picker" id="practicePicker" hidden>Difficulty
           <select id="practiceTier"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option><option value="extreme">Extreme</option></select>
         </label>
         <div class="menu-buttons">
-          <button class="menu-btn primary" id="mContinue"><span id="mContinueLabel">PLAY</span><small id="mContinueSub"></small></button>
-          <button class="menu-btn" id="mRestart">RESTART LEVEL</button>
-          <button class="menu-btn" id="mStats">MY PROGRESS</button>
-          <button class="menu-btn" id="mHow">HOW TO PLAY</button>
-          <button class="menu-btn" id="mSettings">SETTINGS</button>
+          <button class="menu-btn primary" id="mContinue"><span id="mContinueLabel">Play</span><small id="mContinueSub"></small></button>
+          <button class="menu-btn" id="mRestart">Restart level</button>
+          <button class="menu-btn" id="mStats">My progress</button>
+          <button class="menu-btn" id="mHow">How to play</button>
+          <button class="menu-btn" id="mSettings">Settings</button>
           <div class="menu-row">
-            <button class="menu-btn small" id="mGames">MORE GAMES</button>
+            <button class="menu-btn small" id="mGames">More games</button>
             <!-- Shown only when the game can be installed and isn't already -->
-            <button class="menu-btn small" id="installBtn" hidden>INSTALL APP</button>
+            <button class="menu-btn small" id="installBtn" hidden>Install app</button>
           </div>
-          <button class="menu-btn quiet" id="mNew">NEW GAME</button>
+          <button class="menu-btn quiet" id="mNew">New game</button>
         </div>
       </div>
 
       <div class="menu-pane" id="menuStats" hidden>
-        <p class="menu-eyebrow">MY PROGRESS</p>
+        <p class="menu-eyebrow">My progress</p>
         <h3 class="confirm-title" tabindex="-1">A little progress every day</h3>
         <div class="stat-grid" aria-label="Daily deck statistics">
-          <div><strong id="statTotal">0</strong><span>DAILY SOLVED</span></div>
-          <div><strong id="statCurrent">0</strong><span>DAY STREAK</span></div>
-          <div><strong id="statLongest">0</strong><span>BEST STREAK</span></div>
+          <div><strong id="statTotal">0</strong><span>Daily solved</span></div>
+          <div><strong id="statCurrent">0</strong><span>Day streak</span></div>
+          <div><strong id="statLongest">0</strong><span>Best streak</span></div>
         </div>
-        <p class="menu-eyebrow calendar-label">LAST 14 DAYS · UTC</p>
+        <p class="menu-eyebrow calendar-label">Last 14 days · UTC</p>
         <div class="daily-calendar" id="dailyCalendar" role="list" aria-label="Daily deck history"></div>
         <p class="setting-note">Filled dates are gathered. An outline marks today.</p>
         <div class="stat-grid">
-          <div><strong id="statChallenge">0</strong><span>CHALLENGE LEVELS</span></div>
-          <div><strong id="statZen">0</strong><span>ZEN LEVELS</span></div>
-          <div><strong id="statPractice">0</strong><span>PRACTICE LEVELS</span></div>
+          <div><strong id="statChallenge">0</strong><span>Challenge levels</span></div>
+          <div><strong id="statZen">0</strong><span>Zen levels</span></div>
+          <div><strong id="statPractice">0</strong><span>Practice levels</span></div>
         </div>
         <div class="stat-grid">
-          <div><strong id="statStars">0</strong><span>TOTAL STARS</span></div>
-          <div><strong id="statRun">0</strong><span>PERFECT IN A ROW</span></div>
-          <div><strong id="statBestRun">0</strong><span>BEST RUN</span></div>
+          <div><strong id="statStars">0</strong><span>Total stars</span></div>
+          <div><strong id="statRun">0</strong><span>Perfect in a row</span></div>
+          <div><strong id="statBestRun">0</strong><span>Best run</span></div>
         </div>
         <p class="setting-note">Perfect means three stars. Progress is stored on this device, and level counts reflect the current run.</p>
-        <button class="menu-btn back" data-back>BACK</button>
+        <button class="menu-btn back" data-back>Back</button>
       </div>
 
       <div class="menu-pane" id="menuHow" hidden>
-        <p class="menu-eyebrow">HOW TO PLAY</p>
+        <p class="menu-eyebrow">How to play</p>
         <h3 class="confirm-title" tabindex="-1">Gather the kin</h3>
         <ol class="steps help-steps">
           <li>Every word belongs to one category. Bring all of a category's words to its pile to gather it.</li>
@@ -158,17 +160,17 @@
           <li><b>Drag a word to where it goes,</b> or tap the word and then the place: its pile, an empty column, or a word of the same kind. Words of one kind move together. Tap a word twice to send it straight home.</li>
           <li><b>Tap the deck</b> to turn a card over. It turns back over when it runs out, as often as you like.</li>
           <li><b>? ? ?</b> piles are a mystery. Their name shows once three words are in.</li>
-          <li><b>Peek</b> shows the hidden cards for a moment, <b>Slot</b> opens one more slot, and the light bulb shows a good next move.</li>
+          <li><b>Peek</b> shows the hidden cards until you tap to close it, <b>Slot</b> opens one more slot, and the light bulb shows a good next move.</li>
           <li>Fewer moves and wrong guesses earn more stars. Three stars earns an extra peek for the next level (you can hold two), and every third perfect level in a row adds an extra undo.</li>
           <li><b>Zen</b> has the same levels with no limits and no stars. <b>Daily</b> is one deck a day, the same for everyone. <b>Practice</b> lets you pick a difficulty.</li>
         </ol>
-        <div class="menu-buttons"><button class="menu-btn primary" id="guideStart">GUIDE ME</button><button class="menu-btn" data-back>BACK</button></div>
+        <div class="menu-buttons"><button class="menu-btn primary" id="guideStart">Guide me</button><button class="menu-btn" data-back>Back</button></div>
       </div>
 
       <div class="menu-pane settings-pane" id="menuSettings" hidden>
         <div class="pane-bar">
           <button type="button" class="icon-btn pane-back" data-back aria-label="Back to the menu" title="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <h2 class="menu-eyebrow pane-title" tabindex="-1">SETTINGS</h2>
+          <h2 class="menu-eyebrow pane-title" tabindex="-1">Settings</h2>
           <span aria-hidden="true"></span>
         </div>
 
@@ -179,46 +181,46 @@
         <h3 class="setting-group">Display</h3>
         <div class="setting">
           <span class="setting-label" id="lblTheme">Appearance</span>
-          <div class="seg" id="segTheme" role="group" aria-labelledby="lblTheme"><button type="button" data-v="auto" aria-pressed="false">AUTO</button><button type="button" data-v="light" aria-pressed="false">LIGHT</button><button type="button" data-v="dark" aria-pressed="false">DARK</button></div>
+          <div class="seg" id="segTheme" role="group" aria-labelledby="lblTheme"><button type="button" data-v="auto" aria-pressed="false">Auto</button><button type="button" data-v="light" aria-pressed="false">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div>
         </div>
         <p class="setting-note">Auto follows your device's light or dark setting.</p>
         <div class="setting">
           <span class="setting-label" id="lblText">Text size</span>
-          <div class="seg" id="segText" role="group" aria-labelledby="lblText"><button type="button" data-v="standard" aria-pressed="false">STANDARD</button><button type="button" data-v="large" aria-pressed="false">LARGE</button></div>
+          <div class="seg" id="segText" role="group" aria-labelledby="lblText"><button type="button" data-v="standard" aria-pressed="false">Standard</button><button type="button" data-v="large" aria-pressed="false">Large</button></div>
         </div>
         <p class="setting-note">Large makes words, labels and buttons easier to read.</p>
         <div class="setting stacked">
           <span class="setting-label" id="lblBands">Category colors</span>
-          <div class="seg" id="segBands" role="group" aria-labelledby="lblBands"><button type="button" data-v="theme" aria-pressed="false">MATCH THEME</button><button type="button" data-v="contrast" aria-pressed="false">HIGH CONTRAST</button></div>
+          <div class="seg" id="segBands" role="group" aria-labelledby="lblBands"><button type="button" data-v="theme" aria-pressed="false">Match theme</button><button type="button" data-v="contrast" aria-pressed="false">High contrast</button></div>
           <p class="setting-note">High contrast uses colors that stay distinct for colorblind players. The category's name is always on its pile.</p>
         </div>
         <div class="setting">
           <span class="setting-label" id="lblMoves">Move count</span>
-          <div class="seg" id="segMoves" role="group" aria-labelledby="lblMoves"><button type="button" data-v="on" aria-pressed="false">SHOW</button><button type="button" data-v="off" aria-pressed="false">HIDE</button></div>
+          <div class="seg" id="segMoves" role="group" aria-labelledby="lblMoves"><button type="button" data-v="on" aria-pressed="false">Show</button><button type="button" data-v="off" aria-pressed="false">Hide</button></div>
         </div>
         <p class="setting-note">Shows your moves and par while you play. Hidden, stars still count it.</p>
 
         <h3 class="setting-group">Feedback</h3>
         <div class="setting">
           <span class="setting-label" id="lblSound">Sound</span>
-          <div class="seg" id="segSound" role="group" aria-labelledby="lblSound"><button type="button" data-v="on" aria-pressed="false">ON</button><button type="button" data-v="off" aria-pressed="false">OFF</button></div>
+          <div class="seg" id="segSound" role="group" aria-labelledby="lblSound"><button type="button" data-v="on" aria-pressed="false">On</button><button type="button" data-v="off" aria-pressed="false">Off</button></div>
         </div>
         <div class="setting">
           <span class="setting-label" id="lblHaptics">Haptics</span>
-          <div class="seg" id="segHaptics" role="group" aria-labelledby="lblHaptics"><button type="button" data-v="on" aria-pressed="false">ON</button><button type="button" data-v="off" aria-pressed="false">OFF</button></div>
+          <div class="seg" id="segHaptics" role="group" aria-labelledby="lblHaptics"><button type="button" data-v="on" aria-pressed="false">On</button><button type="button" data-v="off" aria-pressed="false">Off</button></div>
         </div>
         <p class="setting-note" id="hapticsNote"></p>
         <div class="setting">
           <span class="setting-label" id="lblEffects">Ambient effects</span>
-          <div class="seg" id="segEffects" role="group" aria-labelledby="lblEffects"><button type="button" data-v="on" aria-pressed="false">ON</button><button type="button" data-v="off" aria-pressed="false">OFF</button></div>
+          <div class="seg" id="segEffects" role="group" aria-labelledby="lblEffects"><button type="button" data-v="on" aria-pressed="false">On</button><button type="button" data-v="off" aria-pressed="false">Off</button></div>
         </div>
         <p class="setting-note">Drifting motes and falling pieces. Reduce Motion on your device also turns them off.</p>
-        <button class="menu-btn back" data-back>DONE</button>
+        <button class="menu-btn back" data-back>Done</button>
       </div>
 
       <!-- Links to the sibling games. Keep this list the same in all five games. -->
       <div class="menu-pane" id="menuGames" hidden>
-        <p class="menu-eyebrow">MORE GAMES</p>
+        <p class="menu-eyebrow">More games</p>
         <div class="games">
           <a class="game-link" href="https://untangle-gules-three.vercel.app/">
             <img src="icons/games/untangle.svg" alt="" />
@@ -242,16 +244,16 @@
           </div>
         </div>
         <p class="setting-note">Your progress in each game is saved on this device.</p>
-        <button class="menu-btn back" data-back>BACK</button>
+        <button class="menu-btn back" data-back>Back</button>
       </div>
 
       <div class="menu-pane" id="menuConfirm" hidden>
-        <p class="menu-eyebrow">ARE YOU SURE?</p>
+        <p class="menu-eyebrow">Are you sure?</p>
         <h3 class="confirm-title" id="confirmTitle"></h3>
         <p class="confirm-text" id="confirmText"></p>
         <div class="menu-buttons">
-          <button class="menu-btn primary" id="confirmYes">YES</button>
-          <button class="menu-btn" data-back>CANCEL</button>
+          <button class="menu-btn primary" id="confirmYes">Yes</button>
+          <button class="menu-btn" data-back>Cancel</button>
         </div>
       </div>
     </section>
@@ -259,7 +261,7 @@
 
   <div class="overlay" id="installSheet" hidden>
     <div class="done-card install-card" role="dialog" aria-labelledby="installTitle">
-      <p class="eyebrow">INSTALL KINDRED</p>
+      <p class="eyebrow">Install kindred</p>
       <h2 id="installTitle">Add to Home Screen</h2>
       <ol class="steps">
         <li>Tap the <b>Share</b> button
@@ -268,7 +270,7 @@
         <li>Scroll down and choose <b>Add to Home Screen</b>.</li>
         <li>Tap <b>Add</b>. Kindred then opens full screen from its icon and works offline.</li>
       </ol>
-      <button data-close>GOT IT</button>
+      <button data-close>Got it</button>
     </div>
   </div>
 
@@ -281,22 +283,22 @@
       <p class="done-text" id="doneText"></p>
       <div class="gathered" id="gathered"></div>
       <p class="eyebrow" id="doneStats"></p>
-      <button id="nextBtn">NEXT LEVEL</button>
+      <button id="nextBtn">Next level</button>
     </div>
   </div>
 
-  <script src="shared.js?v=7"></script>
-  <script src="words.js?v=7"></script>
-  <script src="core.js?v=7"></script>
-  <script src="rewards.js?v=7"></script>
-  <script src="saves.js?v=7"></script>
-  <script src="looks.js?v=7"></script>
-  <script src="art.js?v=7"></script>
-  <script src="layout.js?v=7"></script>
-  <script src="fx.js?v=7"></script>
-  <script src="sound.js?v=7"></script>
-  <script src="game.js?v=7"></script>
-  <script src="more-games.js?v=7"></script>
-  <script src="pwa.js?v=7"></script>
+  <script src="shared.js?v=10"></script>
+  <script src="words.js?v=10"></script>
+  <script src="core.js?v=10"></script>
+  <script src="rewards.js?v=10"></script>
+  <script src="saves.js?v=10"></script>
+  <script src="looks.js?v=10"></script>
+  <script src="art.js?v=10"></script>
+  <script src="layout.js?v=10"></script>
+  <script src="fx.js?v=10"></script>
+  <script src="sound.js?v=10"></script>
+  <script src="game.js?v=10"></script>
+  <script src="more-games.js?v=10"></script>
+  <script src="pwa.js?v=10"></script>
 </body>
 </html>
