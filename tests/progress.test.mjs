@@ -23,6 +23,7 @@ test('stars', () => {
   assert.equal(at(22, 2), 2);
   assert.equal(at(22, 0, true), 2);
   assert.equal(at(23), 2);
+  assert.equal(R.starsFor({ par: 20, moves: 20, misses: 0, usedSlot: false, hinted: true }), 2); // a hint rules out a perfect
   assert.equal(at(31), 1);
 });
 

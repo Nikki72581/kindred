@@ -12,7 +12,7 @@ Its look (paper tones, Cormorant Garamond, light and dark themes), menu and app 
 - **Mystery piles (? ? ?):** from level 6, every third level hides one category's name. Its name shows once three of its words are in.
 - **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, until you tap anywhere, press Esc or press Peek again) and **Slot** (once per level: opens one more category slot).
 - **Hint** (lightbulb, top left) lights up a move that leads to a win. If the level can't be won from where you are, it says so.
-- **Stars:** fewer moves and wrong guesses earn more. Three stars needs no more than par + 2 moves, at most one miss and no extra slot. A wrong guess is a word dropped on a pile it doesn't belong to.
+- **Stars:** fewer moves and wrong guesses earn more. Three stars needs no more than par + 2 moves, at most one miss, no extra slot and no hint. A wrong guess is a word dropped on a pile it doesn't belong to.
 - **Guide me:** three short steps on your first level. Skip it any time, or play it again from How to play.
 
 ## Modes
