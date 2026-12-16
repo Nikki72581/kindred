@@ -37,7 +37,7 @@
   const store = S.createStore(storage);
   S.migrate(store, Kit.validDate);
 
-  const prettyDay = (key) => new Date(key + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const prettyDay = (key) => Kit.dayName(key, true);
   const titleCase = (w) => w.toLowerCase().replace(/(^|[\s-])\S/g, (m) => m.toUpperCase());
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   const oneOf = (list, v, d) => (list.includes(v) ? v : d);
@@ -378,12 +378,17 @@
   }
 
   // ---------- Hints ----------
+  // While it rests the button says so. `disabled` would drop the keyboard focus.
+  function restHint(on) {
+    $('hintBtn').classList.toggle('cooling', on);
+    $('hintBtn').setAttribute('aria-disabled', String(on));
+  }
   function showHint() {
     endPeek();
     if (!canPlay() || performance.now() < state.hintRest) return;
     state.hintRest = performance.now() + HINT_REST_MS;
-    $('hintBtn').classList.add('cooling');
-    setTimeout(() => $('hintBtn').classList.remove('cooling'), HINT_REST_MS);
+    restHint(true);
+    setTimeout(() => restHint(false), HINT_REST_MS);
     const res = K.solve(state.L, state.s, SOLVER_LIMIT);
     let m = res.ok ? res.moves[0] : null;
     if (!res.ok && res.proved) {
@@ -946,7 +951,7 @@
 
     const lines = [];
     const myst = L.cats.filter((c) => c.mystery).map((c) => titleCase(c.name));
-    if (daily) lines.push(`${streakDays > 1 ? `${streakDays} days in a row. ` : ''}A new deck arrives at midnight UTC.`);
+    if (daily) lines.push(`${streakDays > 1 ? `${streakDays} days in a row. ` : ''}The next deck arrives at ${Kit.nextDailyTime()}.`);
     else if (result) lines.push(R.message(result));
     else lines.push('Nothing to count. On to the next one when you like.');
     if (myst.length) lines.push(`The ${myst.length > 1 ? 'mysteries were' : 'mystery was'} ${myst.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`);
@@ -1138,7 +1143,7 @@
     $('modeDescription').textContent = {
       challenge: 'Five undos, two peeks and one extra slot. Three stars earns an extra peek.',
       zen: 'The same levels with no limits on undo or peek, and nothing to lose.',
-      daily: 'One deck a day, the same for everyone. A new one at midnight UTC.',
+      daily: `${Kit.dayName(state.day)} · One deck a day, the same for everyone. The next one arrives at ${Kit.nextDailyTime()}.`,
       practice: 'Pick a difficulty. Each keeps its own place, stars and extras.',
     }[mode];
   }
@@ -1161,7 +1166,7 @@
       statRun: bests[0].streak, statBestRun: Math.max(...bests.map((b) => b.best)),
     };
     for (const [id, v] of Object.entries(put)) $(id).textContent = v;
-    $('dailyCalendar').innerHTML = days.calendar.map((d) => `<span class="calendar-day${d.complete ? ' complete' : ''}${d.today ? ' today' : ''}" role="listitem" aria-label="${d.date}, ${d.complete ? 'gathered' : 'not gathered'}${d.today ? ', today' : ''}">${d.date.slice(8)}</span>`).join('');
+    $('dailyCalendar').innerHTML = days.calendar.map((d) => `<span class="calendar-day${d.complete ? ' complete' : ''}${d.today ? ' today' : ''}" role="listitem" aria-label="${Kit.dayName(d.date)}, ${d.complete ? 'gathered' : 'not gathered'}${d.today ? ', today' : ''}">${d.date.slice(8)}</span>`).join('');
     showPane('menuStats');
   }
   function setupMenu() {
