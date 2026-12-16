@@ -12,7 +12,8 @@
 (() => {
   'use strict';
   const TIERS = { calm: { pieces: 42, waves: 1, glints: 0, rings: 1 }, perfect: { pieces: 72, waves: 1, glints: 14, rings: 1 }, streak: { pieces: 64, waves: 2, glints: 24, rings: 2 } };
-  const MOTES = 15;
+  const MOTES = 7;
+  const WINS_ONLY = ['confetti', 'sprinkle']; // they pull the eye, so they don't drift by while people read
   const RISING = ['zen', 'neon']; // their lights float up; everything else settles down
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -30,8 +31,8 @@
     }
     const up = () => RISING.includes(look.id);
     const mote = (anywhere) => ({
-      x: rand(0, W), y: anywhere ? rand(0, H) : up() ? H + 12 : -12, kind: pick(look.pieces), color: pick(look.petals),
-      size: rand(3.5, 7), v: rand(6, 14) * (up() ? -1 : 1), turn: rand(0, 6.3), spin: rand(-0.5, 0.5), phase: rand(0, 6.3), a: rand(0.18, 0.42),
+      x: rand(0, W), y: anywhere ? rand(0, H) : up() ? H + 12 : -12, kind: pick(look.pieces.filter((k) => !WINS_ONLY.includes(k))), color: pick(look.petals),
+      size: rand(3.5, 7), v: rand(6, 14) * (up() ? -1 : 1), turn: rand(0, 6.3), spin: rand(-0.5, 0.5), phase: rand(0, 6.3), a: rand(0.14, 0.32),
     });
 
     // ---------- The loop runs only while there is something to draw ----------

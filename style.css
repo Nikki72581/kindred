@@ -348,3 +348,15 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 @media (min-width: 600px) and (min-height: 781px) {
   .card { width: min(100vw, clamp(460px, 78dvh, 720px)); height: min(1100px, 100dvh); }
 }
+/* Restart and New game share the last row, which keeps its height when they're hidden, so nothing above it moves. */
+.menu-reset { min-height: 44px; }
+/* The drifting motes stay behind everything on the table. */
+.card { isolation: isolate; }
+#motes { z-index: -1; }
+/* Large text on a narrow phone: the count stays beside the deck instead of growing over the walkthrough. */
+@media (max-width: 400px) {
+  :root[data-text='large'] .deck-info { padding-block: 0; }
+  :root[data-text='large'] .deck-info .eyebrow { font-size: 13px; letter-spacing: 0; line-height: 1.15; }
+  :root[data-text='large'] .info-line { font-size: 15px; margin-top: 3px; }
+  :root[data-text='large'] .kin { margin-top: 4px; }
+}

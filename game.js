@@ -1137,7 +1137,8 @@
     const name = daily ? `${late ? 'Yesterday’s deck' : 'Today’s deck'} · ${prettyDay(state.day)}` : mode === 'practice' ? `${titleCase(state.tier)} · Deal ${state.level}` : `${isZen() ? 'Zen level' : 'Level'} ${state.level}`;
     $('mContinueSub').textContent = started ? `${name} · ${percent()}%` : doneToday ? 'Gathered today · counted once' : name;
     $('mRestart').hidden = !started;
-    $('mRestart').textContent = late ? 'GO TO TODAY’S DECK' : daily ? 'RESTART DECK' : 'RESTART LEVEL';
+    $('mRestart').classList.toggle('quiet', !late); // the way to today's stands out
+    $('mRestart').textContent = late ? 'Go to today’s deck' : daily ? 'Restart deck' : 'Restart level';
     $('mNew').hidden = daily || state.level <= 1;
     $('practicePicker').hidden = mode !== 'practice';
     $('practiceTier').value = state.tier;
@@ -1152,7 +1153,7 @@
   function askConfirm(title, text, yes, action) {
     $('confirmTitle').textContent = title;
     $('confirmText').textContent = text;
-    $('confirmYes').textContent = yes;
+    $('confirmYes').textContent = sentence(yes);
     confirmAction = action;
     showPane('menuConfirm');
   }
