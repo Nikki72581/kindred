@@ -54,6 +54,7 @@
     history: [],
     undoLeft: UNDOS, peekLeft: PEEKS, slotLeft: EXTRA_SLOTS,
     moves: 0, misses: 0, undosUsed: 0,
+    hinted: false, // a hint was used on this attempt, so it can't be perfect
     sel: null,            // { src, ids }
     complete: false,
     paused: true,
@@ -97,7 +98,7 @@
   const bank = () => R.parse(hasRewards() ? store.get(run() + 'rewards', null) : null);
   const begun = (v) => !!v && (v.moves > 0 || !!(v.s && (v.s.placed > 0 || v.s.waste.length)) || !!(v.history && v.history.length));
   // A peek or a wrong guess counts too, so neither is handed back by leaving before the first move.
-  const inProgress = () => !state.complete && (begun(state) || state.slotLeft < EXTRA_SLOTS || state.misses > 0 || state.peekLeft < PEEKS + bank().peeks);
+  const inProgress = () => !state.complete && (begun(state) || state.hinted || state.slotLeft < EXTRA_SLOTS || state.misses > 0 || state.peekLeft < PEEKS + bank().peeks);
   const completedDays = () => Kit.completedDates(store.get('daily.v1.completed', []));
 
   function loadGame(resume) {
@@ -136,6 +137,7 @@
     state.slotLeft = Math.min(EXTRA_SLOTS, count(saved && saved.slotLeft, EXTRA_SLOTS));
     state.moves = count(saved && saved.moves, 0);
     state.misses = count(saved && saved.misses, 0);
+    state.hinted = !!saved && saved.hinted === true;
     state.undosUsed = count(saved && saved.undosUsed, 0);
     if (state.drag) endDrag();
     Object.assign(state, { sel: null, complete: false, peeking: false, fresh: !saved, sealing: {}, revealSlot: -1, hint: null });
@@ -150,7 +152,7 @@
     store.set(saveKey(), {
       level: state.level, day: state.day, deal: state.deal, s: state.s, history: state.history.slice(isZen() ? -120 : -30),
       undoLeft: state.undoLeft, peekLeft: state.peekLeft, slotLeft: state.slotLeft,
-      moves: state.moves, misses: state.misses, undosUsed: state.undosUsed,
+      moves: state.moves, misses: state.misses, undosUsed: state.undosUsed, hinted: state.hinted,
     });
   }
 
@@ -401,6 +403,8 @@
     }
     if (!m) { setHint('NO MOVES LEFT · TRY UNDO OR RESTART', true); return; }
     sfx('hint'); buzz('hint');
+    state.hinted = true;
+    saveNow();
     if (m.pool) {
       state.hint = { stock: true, ids: [] };
       setHint('TURN THE DECK · WHAT YOU NEED IS IN THERE');
@@ -911,7 +915,9 @@
     if (state.mode !== 'daily') store.set('guideSeen', true);
     store.remove(saveKey());
     // Settled now, so closing the app during the celebration still lands on the next level.
-    const stars = isZen() ? 0 : R.starsFor({ par: state.L.par, moves: state.moves, misses: state.misses, usedSlot: state.slotLeft < EXTRA_SLOTS });
+    const score = { par: state.L.par, moves: state.moves, misses: state.misses, usedSlot: state.slotLeft < EXTRA_SLOTS };
+    const stars = isZen() ? 0 : R.starsFor({ ...score, hinted: state.hinted });
+    const helped = !isZen() && state.hinted && R.starsFor(score) === 3; // a hint is all that kept it from three stars
     let result = null, streakDays = 0;
     const keepBest = (key, at) => { const all = S.object(store.get(key, {})); store.set(key, { ...all, [at]: Math.max(all[at] || 0, stars) }); };
     if (state.mode === 'daily') {
@@ -939,10 +945,10 @@
       const c = $('card').getBoundingClientRect(), b = stage.getBoundingClientRect();
       if (state.complete) fx.celebrate(tier, c.width / 2, b.top - c.top + b.height * 0.42, getComputedStyle(document.documentElement).getPropertyValue('--celebrate').trim());
     }, calm ? 0 : 380);
-    doneTimer = setTimeout(() => showDone({ stars, result, tier, streakDays }), calm ? 500 : 380 + CARD_DELAY_MS);
+    doneTimer = setTimeout(() => showDone({ stars, result, tier, streakDays, helped }), calm ? 500 : 380 + CARD_DELAY_MS);
   }
 
-  function showDone({ stars, result, tier, streakDays }) {
+  function showDone({ stars, result, tier, streakDays, helped }) {
     const { L, mode } = state, daily = mode === 'daily';
     $('doneEyebrow').textContent = `${stars === 3 ? 'PERFECT · ' : ''}${levelLabel()}`;
     $('doneTitle').textContent = TITLES[(state.level + state.moves) % TITLES.length];
@@ -953,8 +959,9 @@
 
     const lines = [];
     const myst = L.cats.filter((c) => c.mystery).map((c) => titleCase(c.name));
+    if (helped) lines.push('Solved with a little help. Without a hint, it would have been three stars.');
     if (daily) lines.push(`${streakDays > 1 ? `${streakDays} days in a row. ` : ''}The next deck arrives at ${Kit.nextDailyTime()}.`);
-    else if (result) lines.push(R.message(result));
+    else if (result) { if (!helped) lines.push(R.message(result)); }
     else lines.push('Nothing to count. On to the next one when you like.');
     if (myst.length) lines.push(`The ${myst.length > 1 ? 'mysteries were' : 'mystery was'} ${myst.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`);
     $('doneText').textContent = lines.join(' ');
@@ -1144,7 +1151,7 @@
     $('practiceTier').value = state.tier;
     for (const b of buttons('modePicker')) mark(b, b.dataset.mode === mode);
     $('modeDescription').textContent = {
-      challenge: 'Five undos, two peeks and one extra slot. Three stars earns an extra peek.',
+      challenge: 'Five undos, two peeks and one extra slot. Three stars, with no hints, earns an extra peek.',
       zen: 'The same levels with no limits on undo or peek, and nothing to lose.',
       daily: `${Kit.dayName(state.day)} · One deck a day, the same for everyone. The next one arrives at ${Kit.nextDailyTime()}.`,
       practice: 'Pick a difficulty. Each keeps its own place, stars and extras.',

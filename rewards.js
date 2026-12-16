@@ -27,8 +27,8 @@
 
   // Fewer moves and wrong guesses earn more. Three needs no more than par + 2
   // moves, at most one wrong guess and no extra slot.
-  function starsFor({ par, moves, misses, usedSlot }) {
-    if (moves <= par + 2 && misses <= 1 && !usedSlot) return 3;
+  function starsFor({ par, moves, misses, usedSlot, hinted }) {
+    if (moves <= par + 2 && misses <= 1 && !usedSlot && !hinted) return 3;
     if (moves <= Math.ceil(par * 1.35) + 3 && misses <= 4) return 2;
     return 1;
   }
