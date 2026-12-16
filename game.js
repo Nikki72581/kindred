@@ -456,8 +456,10 @@
   // ---------- Header and messages ----------
   const hintEl = $('hint');
   let hintTimer = 0;
+  // Messages read as ordinary writing, not capitals.
+  const sentence = (text) => text.toLowerCase().replace(/(^|· )([a-z])/g, (_, before, letter) => before + letter.toUpperCase());
   function setHint(text, flash) {
-    hintEl.textContent = text;
+    hintEl.textContent = sentence(text);
     hintEl.classList.toggle('flash', !!flash);
     clearTimeout(hintTimer);
     if (flash) hintTimer = setTimeout(() => hintEl.classList.remove('flash'), 1600);
