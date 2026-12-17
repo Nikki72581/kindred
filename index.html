@@ -17,11 +17,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Cabin+Condensed:wght@700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="shared.css?v=14" />
-  <link rel="stylesheet" href="style.css?v=14" />
-  <link rel="stylesheet" href="more-games.css?v=14" />
+  <link rel="stylesheet" href="shared.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="more-games.css?v=16" />
   <!-- Old address to new address, with the player's progress. Must run before anything reads the saves. -->
-  <script src="move-home.js?v=14"></script>
+  <script src="move-home.js?v=16"></script>
   <script>
     // Theme, light or dark, and text size, all before the first paint so nothing flashes.
     try {
@@ -157,12 +157,13 @@
         <p class="menu-eyebrow">How to play</p>
         <h3 class="confirm-title" tabindex="-1">Gather the kin</h3>
         <ol class="steps help-steps">
-          <li>Every word belongs to one category. Bring all of a category's words to its pile to gather it.</li>
-          <li><b>Open a pile</b> by putting a category card, the one with the colored band, on an empty slot. Slots are few, so choose which kind to open.</li>
+          <li>Every word belongs to one category. Bring all of a category's words to its pile to gather it. Some categories are all pictures.</li>
+          <li><b>Open a pile</b> by putting a category card, the one with the colored border, on an empty slot. Slots are few, so choose which kind to open.</li>
+          <li><b>No slot free?</b> Rest a category card on a word of its own kind. Nothing can go on top of it until you move it up to a slot.</li>
           <li><b>Drag a word to where it goes,</b> or tap the word and then the place: its pile, an empty column, or a word of the same kind. Words of one kind move together. Tap a word twice to send it straight home.</li>
           <li><b>Tap the deck</b> to turn a card over. It turns back over when it runs out, as often as you like.</li>
           <li><b>? ? ?</b> piles are a mystery. Their name shows once three words are in.</li>
-          <li><b>Peek</b> shows the hidden cards until you tap to close it, <b>Slot</b> opens one more slot, and the light bulb shows a good next move.</li>
+          <li><b>Peek</b> shows the hidden cards until you tap to close it, the <b>locked slot</b> opens one more pile once per level, and the light bulb shows a good next move.</li>
           <li>Fewer moves and wrong guesses earn more stars. A hint keeps a level at two stars. Three stars earns an extra peek for the next level (you can hold two), and every third perfect level in a row adds an extra undo.</li>
           <li><b>Zen</b> has the same levels with no limits and no stars. <b>Daily</b> is one deck a day, the same for everyone. <b>Practice</b> lets you pick a difficulty.</li>
         </ol>
@@ -289,18 +290,20 @@
     </div>
   </div>
 
-  <script src="shared.js?v=14"></script>
-  <script src="words.js?v=14"></script>
-  <script src="core.js?v=14"></script>
-  <script src="rewards.js?v=14"></script>
-  <script src="saves.js?v=14"></script>
-  <script src="looks.js?v=14"></script>
-  <script src="art.js?v=14"></script>
-  <script src="layout.js?v=14"></script>
-  <script src="fx.js?v=14"></script>
-  <script src="sound.js?v=14"></script>
-  <script src="game.js?v=14"></script>
-  <script src="more-games.js?v=14"></script>
-  <script src="pwa.js?v=14"></script>
+  <script src="shared.js?v=16"></script>
+  <script src="words.js?v=16"></script>
+  <script src="pictures.js?v=16"></script>
+  <script src="picture-art.js?v=16"></script>
+  <script src="core.js?v=16"></script>
+  <script src="rewards.js?v=16"></script>
+  <script src="saves.js?v=16"></script>
+  <script src="looks.js?v=16"></script>
+  <script src="art.js?v=16"></script>
+  <script src="layout.js?v=16"></script>
+  <script src="fx.js?v=16"></script>
+  <script src="sound.js?v=16"></script>
+  <script src="game.js?v=16"></script>
+  <script src="more-games.js?v=16"></script>
+  <script src="pwa.js?v=16"></script>
 </body>
 </html>

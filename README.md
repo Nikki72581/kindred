@@ -6,11 +6,13 @@ Its look (paper tones, Cormorant Garamond, light and dark themes), menu and app 
 
 ## How to play
 - Every word belongs to one **category**. Gather all of a category's words onto its pile to clear it.
-- **Open a pile** by putting a **category card** (the card with the colored band) on an empty slot. A full pile is gathered and frees its slot. There are fewer slots than categories, so choosing which kind to open is the strategy.
+- **Picture groups:** in every other level from level 3, some categories are all pictures instead of words. The category card still has a written name, and picking a picture up shows what it's called.
+- **Open a pile** by putting a **category card** (the card with the colored border) on an empty slot. A full pile is gathered and frees its slot. There are fewer slots than categories, so choosing which kind to open is the strategy.
+- **Resting a category card:** it can also go on a face-up word (or picture) of its own category in a column, which frees the place it came from. Nothing stacks on it there. It moves on alone, to a slot or elsewhere, and the cards under it can be played again. A mystery card can't rest on words, as that would give its name away. Deals and par are worked out without this move; hints use it only when nothing else wins.
 - **Drag a word to where it goes,** or tap it and then tap the place: its pile, an empty column, or a word of the same kind in another column. Face-up words of one kind move together. Tap a word **twice** to send it straight to its pile, or to put it back down if that pile isn't open yet.
 - **Tap the deck** to turn a card over. When it runs out, tapping turns the pile back over (no limit).
 - **Mystery piles (? ? ?):** from level 6, every third level hides one category's name. Its name shows once three of its words are in.
-- **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, until you tap anywhere, press Esc or press Peek again) and **Slot** (once per level: opens one more category slot).
+- **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, until you tap anywhere, press Esc or press Peek again) and the **locked slot** on the table (once per level: tap it to open one more category slot; on a phone held sideways it's a Slot button).
 - **Hint** (lightbulb, top left) lights up a move that leads to a win. If the level can't be won from where you are, it says so.
 - **Stars:** fewer moves and wrong guesses earn more. Three stars needs no more than par + 2 moves, at most one miss, no extra slot and no hint. A wrong guess is a word dropped on a pile it doesn't belong to.
 - **Guide me:** three short steps on your first level. Skip it any time, or play it again from How to play.
@@ -55,13 +57,15 @@ Plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
 | `style.css` | Kindred's cards and table |
 | `shared.js` | Daily dates, streaks and haptics, shared with the sibling games |
 | `words.js` | The word bank: 62 categories, 7 words each, and where long words may break |
+| `pictures.js` | The picture groups: 13 groups of 7, and which word categories each must not be dealt beside |
+| `picture-art.js` | The drawings, from Microsoft's Fluent Emoji (MIT, see `licenses/`) |
 | `core.js` | Rules, deals, practice tiers and solver |
 | `rewards.js` | Stars, extras and streaks of perfect levels |
 | `move-home.js` | The move from the old address: addresses, and how two saves are merged |
 | `saves.js` | Where progress is kept, moving old saves over, checking a save fits its deal |
 | `looks.js` | Theme colors |
 | `art.js` | Card backs, the mark on each card, celebration shapes |
-| `layout.js` | Card sizes and fitting words onto cards |
+| `layout.js` | Card sizes (one size for every card, pile and slot, five across) and fitting words onto cards |
 | `fx.js` | Drifting motes and the celebration |
 | `sound.js` | Sounds |
 | `game.js` | Runs it all: modes, taps, drawing, menu, settings |
@@ -94,6 +98,11 @@ Levels are generated from the level number, so level 7 is always the same deal. 
 
 ## Adding words
 Edit `words.js`. Each word must appear only once in the whole bank, and should be 11 letters or fewer. Words of 7 letters or more also need an entry in `KINDRED_BREAKS`, below the list, saying where they may break on a narrow card. A name with `___` is a fill-in-the-blank category (`___ STONE`: MILE, KEY, CORNER). Words that *look* like they fit another category are good: that's the puzzle. Then run the tests.
+
+## Picture groups
+`picturePlan` in `core.js` decides which deals get them: every other level from level 3, every other daily deck and every other practice deal. Deals with five or more categories get two groups, so a picture doesn't give its group away. `addPictures` swaps them into a finished deal, so every card keeps its place, the solution still works and par is the same. Saves remember whether their deal had pictures (`deal` 3), so a level begun before pictures keeps its words.
+
+To add a group, edit `pictures.js` and put its drawings in `picture-art.js`. This changes which pictures appear in levels people are part-way through, so the tests hold a fingerprint for these too.
 
 ## Tests
 ```

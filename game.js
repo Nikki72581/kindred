@@ -121,11 +121,16 @@
       seed = mode === 'practice' ? K.practiceSeed(state.tier, state.level) : state.level;
     }
     // Numbered levels choose their categories with levelPicks. A level begun
-    // before that keeps the cards it was dealt (deal 1), until it's finished or restarted.
+    // before that keeps the cards it was dealt (deal 1), and one from before there were
+    // pictures keeps its words (deal 2), until it's finished or restarted.
     const numbered = mode === 'challenge' || mode === 'zen';
-    const build = (deal) => { state.deal = deal; state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal === K.DEAL ? K.levelPicks(BANK.length, state.level) : null); };
+    const build = (deal) => {
+      state.deal = deal;
+      state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal >= 2 ? K.levelPicks(BANK.length, state.level) : null);
+      if (deal >= 3) K.addPictures(state.L, window.KINDRED_PICTURES, K.picturePlan(numbered ? 'level' : mode, mode === 'daily' ? state.day : state.level, state.tier), seed);
+    };
     if (saved && mode !== 'daily' && saved.level !== state.level) saved = null;
-    build(numbered && saved && saved.deal !== K.DEAL ? 1 : K.DEAL);
+    build(!saved ? K.DEAL : saved.deal === 3 || saved.deal === 2 ? saved.deal : numbered ? 1 : 2);
     const fits = saved && (mode !== 'daily' || saved.day === state.day) && S.validBoard(state.L, saved.s);
     if (!fits) { saved = null; if (state.deal !== K.DEAL) build(K.DEAL); }
     const extra = bank();
@@ -198,7 +203,8 @@
     state.sel = { src, ids };
     sfx('tap');
     render();
-    setHint(ids.length > 1 ? `${ids.length} WORDS OF ONE KIND · TAP WHERE THEY GO` : 'NOW TAP WHERE IT BELONGS');
+    const one = card(ids[0]);
+    setHint(ids.length > 1 ? `${ids.length} ${one.picture ? 'PICTURES' : 'WORDS'} OF ONE KIND · TAP WHERE THEY GO` : one.picture ? `${one.text} · TAP WHERE IT BELONGS` : 'NOW TAP WHERE IT BELONGS');
   }
   function clearSel() {
     if (!state.sel) return;
@@ -213,11 +219,25 @@
     selectFrom({ t: 'waste' });
   }
 
+  const COVERED = 'MOVE THE CATEGORY CARD TO A SLOT FIRST';
+  // Why a column won't take these cards.
+  function refuseCol(ids, err) {
+    const cat = card(ids[0]).kind === 'cat';
+    setHint(err === 'on-category' && !cat ? COVERED : err === 'mystery' ? 'A MYSTERY CARD NEEDS AN EMPTY SLOT OR COLUMN' : cat ? 'A CATEGORY CARD GOES ON A SLOT OR ON ITS OWN KIND' : 'A CARD ONLY STACKS ON ITS OWN KIND', true);
+  }
   function onCol(i, tappedId) {
     const sel = state.sel;
     if (sel) {
       if (sameSrc(sel.src, { t: 'col', i })) return autoSend();
-      if (!K.placeError(state.L, state.s, sel.ids, { t: 'col', i })) return doMove(sel.src, sel.ids, { t: 'col', i });
+      const err = K.placeError(state.L, state.s, sel.ids, { t: 'col', i });
+      if (!err) return doMove(sel.src, sel.ids, { t: 'col', i });
+      const onto = state.s.cols[i].length ? card(state.s.cols[i].at(-1)) : null;
+      if (err === 'on-category' && card(sel.ids[0]).kind === 'word' && card(sel.ids[0]).cat === onto.cat && !state.L.cats[onto.cat].mystery) {
+        shake(sel.ids.map(cardEl));
+        state.sel = null; render();
+        setHint(COVERED, true);
+        return;
+      }
     }
     const col = state.s.cols[i];
     if (!col.length) return;
@@ -225,7 +245,7 @@
     const top = K.topRun(state.L, state.s, i);
     if (sel && tappedId != null && !top.includes(tappedId)) {
       shake(sel.ids.map(cardEl));
-      setHint('A WORD ONLY STACKS ON ITS OWN KIND', true);
+      setHint('A CARD ONLY STACKS ON ITS OWN KIND', true);
       state.sel = null; render();
       return;
     }
@@ -244,7 +264,7 @@
     const sel = state.sel;
     if (!sel) {
       const slot = state.s.slots[i];
-      setHint(slot && slot.cat === -1 ? 'PUT A CATEGORY CARD HERE TO OPEN A PILE' : 'PICK A WORD FIRST · THEN TAP ITS PILE', false);
+      setHint(slot && slot.cat === -1 ? 'PUT A CATEGORY CARD HERE TO OPEN A PILE' : 'PICK A CARD FIRST · THEN TAP ITS PILE', false);
       return;
     }
     const err = K.placeError(state.L, state.s, sel.ids, { t: 'slot', i });
@@ -269,7 +289,7 @@
     const { slots } = state.s;
     const dest = slots.findIndex((x) => x.cat === (c.kind === 'cat' ? -1 : c.cat));
     if (dest >= 0) return doMove(src, ids, { t: 'slot', i: dest });
-    if (c.kind === 'cat') setHint(state.slotLeft ? 'NO EMPTY SLOT · GATHER A PILE OR ADD A SLOT' : 'NO EMPTY SLOT · GATHER A PILE FIRST', true);
+    if (c.kind === 'cat') setHint(state.slotLeft ? 'NO EMPTY SLOT · GATHER A PILE OR OPEN THE LOCKED ONE' : 'NO EMPTY SLOT · GATHER A PILE FIRST', true);
     else { sfx('tap'); setHint(ids.length > 1 ? "PUT BACK · THEIR PILE ISN'T OPEN YET" : "PUT BACK · ITS PILE ISN'T OPEN YET"); }
     state.sel = null;
     render();
@@ -299,13 +319,16 @@
       buzz('clear');
       if (opening) {
         sfx('open');
-        setHint(cat.mystery ? 'A MYSTERY PILE · ITS NAME SHOWS AT THREE WORDS' : `${cat.name} IS OPEN`);
+        setHint(cat.mystery ? 'A MYSTERY PILE · ITS NAME SHOWS AT THREE CARDS' : `${cat.name} IS OPEN`);
       } else if (cat.mystery && n >= K.MYSTERY_AT && n - ids.length < K.MYSTERY_AT) {
         state.revealSlot = dest.i;
         sfx('reveal');
         setHint(`THE MYSTERY IS ${cat.name}`);
       } else { sfx('place', ids.length); setHint(defaultHint()); }
-    } else { sfx('place', ids.length); buzz('clear'); setHint(defaultHint()); }
+    } else {
+      sfx('place', ids.length); buzz('clear');
+      setHint(card(ids[0]).kind === 'cat' && s.cols[dest.i].length > 1 ? 'RESTING HERE · MOVE IT TO A SLOT TO OPEN ITS PILE' : defaultHint());
+    }
     if (res.flipped >= 0) setTimeout(() => sfx('flip'), 120);
     render(before);
     if (toPile) flyGhosts(ghosts, dest.i, res.gathered, opening);
@@ -318,7 +341,7 @@
     saveNow();
     updateHud();
     refreshGuide();
-    if (!K.usefulMoves(state.L, state.s).length) {
+    if (!K.usefulMoves(state.L, state.s, true).length) {
       const noSlot = state.s.slots.every((x) => x.cat !== -1);
       setHint(noSlot && state.slotLeft ? 'NO MOVES LEFT · TRY UNDO OR ADD A SLOT' : 'NO MOVES LEFT · TRY UNDO OR RESTART', true);
     }
@@ -391,14 +414,16 @@
     state.hintRest = performance.now() + HINT_REST_MS;
     restHint(true);
     setTimeout(() => restHint(false), HINT_REST_MS);
-    const res = K.solve(state.L, state.s, SOLVER_LIMIT);
+    // The usual way first; failing that, with category cards resting on their own kind.
+    let res = K.solve(state.L, state.s, SOLVER_LIMIT);
+    if (!res.ok) res = K.solve(state.L, state.s, SOLVER_LIMIT, true);
     let m = res.ok ? res.moves[0] : null;
     if (!res.ok && res.proved) {
       setHint(state.slotLeft ? 'NO WAY THROUGH FROM HERE · TRY UNDO OR A NEW SLOT' : 'NO WAY THROUGH FROM HERE · TRY UNDO OR RESTART', true);
       return;
     }
     if (!m) {
-      const all = K.usefulMoves(state.L, state.s);
+      const all = K.usefulMoves(state.L, state.s, true);
       m = all.find((x) => x.safe) || all[0];
     }
     if (!m) { setHint('NO MOVES LEFT · TRY UNDO OR RESTART', true); return; }
@@ -410,7 +435,7 @@
       setHint('TURN THE DECK · WHAT YOU NEED IS IN THERE');
     } else {
       state.hint = { ids: m.ids, slot: m.dest.t === 'slot' ? m.dest.i : -1, col: m.dest.t === 'col' ? m.dest.i : -1 };
-      setHint(m.dest.t === 'col' ? 'MOVE THESE TO UNCOVER A CARD' : card(m.ids[0]).kind === 'cat' ? 'OPEN A PILE WITH THIS CATEGORY' : 'THIS ONE BELONGS HERE');
+      setHint(m.dest.t === 'col' ? (card(m.ids[0]).kind === 'cat' && state.s.cols[m.dest.i].length ? 'REST THIS ON ITS OWN KIND FOR NOW' : 'MOVE THESE TO UNCOVER A CARD') : card(m.ids[0]).kind === 'cat' ? 'OPEN A PILE WITH THIS CATEGORY' : 'THIS ONE BELONGS HERE');
     }
     state.sel = null;
     render();
@@ -432,7 +457,7 @@
     const open = state.s.slots.find((x) => x.cat !== -1);
     const pile = open ? (state.L.cats[open.cat].mystery && open.words.length < K.MYSTERY_AT ? 'its mystery pile' : titleCase(state.L.cats[open.cat].name)) : 'its pile';
     const [title, text] = [
-      ['1 · Open a pile', move.ids.length ? 'Drag the glowing card with the colored band to an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
+      ['1 · Open a pile', move.ids.length ? 'Drag the glowing card with the colored border to an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored border. That opens a pile.'],
       ['2 · Bring a word home', move.ids.length ? 'This word belongs to an open pile. Drag it there. You can also tap it, then tap the pile.' : `Tap the deck and look for a word that belongs to ${pile}.`],
       ['3 · Uncover the rest', 'Moving a word turns over the card beneath it. Words of one kind can also stack in a column. Fill a pile to gather it and free its slot.'],
     ][g - 1];
@@ -470,7 +495,7 @@
   }
   function defaultHint() {
     if (state.mode === 'challenge' && state.level === 1 && state.s.placed === 0) return 'DRAG A CATEGORY CARD TO AN EMPTY SLOT';
-    return 'DRAG OR TAP A WORD TO ITS PLACE';
+    return 'DRAG OR TAP A CARD TO ITS PLACE';
   }
   function levelLabel() {
     if (state.mode === 'daily') return `DAILY DECK · ${prettyDay(state.day).toUpperCase()}`;
@@ -516,8 +541,8 @@
   let dims = null;
   function layout() {
     const { s, L } = state;
-    dims = F.boardSize({ w: stage.clientWidth, h: stage.clientHeight, cols: s.cols.length, slots: s.slots.length, down: Math.max(...L.state.down), large: isLarge() });
-    const px = { cw: dims.cw, ch: dims.ch, cg: dims.cg, sw: dims.sw, sh: dims.sh, sg: dims.sg, gap: dims.gap, gridW: dims.gridW };
+    dims = F.boardSize({ w: stage.clientWidth, h: stage.clientHeight, cols: s.cols.length, slots: s.slots.length + state.slotLeft, down: Math.max(...L.state.down), large: isLarge() });
+    const px = { cw: dims.cw, ch: dims.ch, cg: dims.cg, sw: dims.sw, sh: dims.sh, sg: dims.sg, gap: dims.gap, air: dims.air || 0, gridW: dims.gridW };
     if (dims.wide) px.sideW = dims.sideW;
     for (const [k, v] of Object.entries(px)) stage.style.setProperty('--' + k, v.toFixed(2) + 'px');
     stage.classList.toggle('small', dims.cw < 84);
@@ -531,7 +556,9 @@
     return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
   }
   const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
-  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 12, dims.label);
+  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 17, dims.label);
+  const picture = (id, cls) => `<span class="${cls} pic"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#pic-${id}"/></svg></span>`;
+  const face = (c, fit) => (c.picture ? picture(c.picture, 'w') : label(fit(), 'w'));
   // The lettering on a covered card, sized for the strip that sticks out. Only Peek shows a covered category.
   const stripFit = (c) => (c.kind === 'word' ? wordFit(c.text) : F.fitName(state.L.cats[c.cat].mystery ? '? ? ?' : F.sentence(c.text), dims.cw - 6, 42, F.MIN_LABEL + 1));
 
@@ -545,10 +572,10 @@
     const tag = down ? 'div' : 'button', aria = picked ? ', picked up' : '';
     if (c.kind === 'cat') {
       const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : F.sentence(c.text), n = state.L.need[c.cat];
-      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.58, dims.label + 1);
-      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="band">${label(fit, 'name')}</span><span class="foot"><b>${n}</b>${dims.cw >= 62 ? ' words' : ''}</span></${tag}>`;
+      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.6, dims.label);
+      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} ${state.L.cats[c.cat].pictures && !hidden ? 'pictures' : 'words'}${aria}"><span class="corner">0/${n}</span><i class="mark"></i><span class="band">${label(fit, 'name')}</span></${tag}>`;
     }
-    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${aria}">${label(wordFit(c.text), 'w')}<i class="mark"></i></${tag}>`;
+    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${c.picture ? ', picture' : ''}${aria}">${face(c, () => wordFit(c.text))}<i class="mark"></i></${tag}>`;
   }
 
   function renderDeck() {
@@ -564,7 +591,7 @@
     el.setAttribute('aria-label', deck.length ? `Deck, ${plural(deck.length, 'card')}. Turn one over.` : w.length ? 'Turn the deck back over' : 'The deck is empty');
     // The turned-over pile: its top card, with the one under it peeking out.
     $('waste').innerHTML = (w.length > 1 ? cardHtml(w[w.length - 2], { top: true, style: 'width:var(--cw);' }) : '')
-      + (w.length ? cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);left:${w.length > 1 ? dims.sg + 5 : 0}px;` }) : '');
+      + (w.length ? cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);left:${dims.wide && w.length < 2 ? 0 : 10}px;` }) : '');
     const under = $('waste').children.length > 1 && $('waste').firstElementChild;
     if (under) { under.classList.add('under'); under.tabIndex = -1; under.setAttribute('aria-hidden', 'true'); }
   }
@@ -572,7 +599,9 @@
   function renderSlots() {
     const { s, L } = state, sel = state.sel || state.drag, now = performance.now();
     const { sw, sh } = dims;
-    $('slots').innerHTML = s.slots.map((slot, i) => {
+    // The extra slot: a locked place on the table, until it's opened. Sideways phones use the Slot button.
+    const locked = state.slotLeft && !dims.wide ? `<button class="slot locked" id="lockedSlot" aria-label="Open one more category slot"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.500"/></svg><b class="plus" aria-hidden="true">+</b></button>` : '';
+    $('slots').innerHTML = locked + s.slots.map((slot, i) => {
       const seal = state.sealing[i];
       if (seal && now < seal.until) {
         const name = F.sentence(L.cats[seal.cat].name);
@@ -584,11 +613,11 @@
       }
       const name = F.sentence(L.cats[slot.cat].name), hidden = isHidden(slot.cat);
       const n = slot.words.length, need = L.need[slot.cat];
-      const last = n ? F.sentence(card(slot.words[n - 1]).text) : '';
-      const cls = ['slot', 'open', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
+      const lastCard = n ? card(slot.words[n - 1]) : null, last = n ? F.sentence(lastCard.text) : '';
+      const cls = ['slot', 'open', !n && 'fresh', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
       const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
-        + `<span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 10, sh * 0.5 - 4, dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, Math.min(dims.label, 18)), 'w') : ''}</span>${foot}</button>`;
+        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? face(lastCard, () => F.fitWord(last, sw - 12, dims.label)) : ''}</span>${foot}</button>`;
     }).join('');
   }
 
@@ -600,8 +629,8 @@
       const want = [], least = [];
       col.slice(0, -1).forEach((id, k) => {
         const c = card(id), hidden = k < d && !state.peeking;
-        const fit = hidden ? null : stripFit(c);
-        const text = fit ? fit.lines.length * fit.size * 1.04 : 0;
+        const fit = hidden || c.picture ? null : stripFit(c);
+        const text = fit ? fit.lines.length * fit.size * 1.04 : hidden ? 0 : Math.max(20, dims.cw * 0.36);
         want.push(hidden ? dims.dOff : Math.max(k < d ? 0 : dims.uOff, text + 7));
         least.push(hidden ? 5 : text + 2);
       });
@@ -817,7 +846,7 @@
     try { stage.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
     sfx('tap');
     render();
-    setHint(card(ids[0]).kind === 'cat' ? 'DROP IT ON AN EMPTY SLOT' : ids.length > 1 ? `${ids.length} WORDS OF ONE KIND` : 'DROP IT WHERE IT BELONGS');
+    setHint(card(ids[0]).kind === 'cat' ? (state.L.cats[card(ids[0]).cat].mystery ? 'DROP IT ON AN EMPTY SLOT' : 'DROP IT ON A SLOT OR ON ITS OWN KIND') : ids.length > 1 ? `${ids.length} ${card(ids[0]).picture ? 'PICTURES' : 'WORDS'} OF ONE KIND` : card(ids[0]).picture ? `${card(ids[0]).text} · DROP IT WHERE IT BELONGS` : 'DROP IT WHERE IT BELONGS');
   }
   function moveDrag(e) {
     const d = state.drag;
@@ -838,7 +867,7 @@
   function dropTarget(d) {
     const r = d.cards[0].rect, x0 = r.left + d.dx, y0 = r.top + d.dy;
     let best = null, most = 0.22 * r.width * r.height;
-    const places = [...stage.querySelectorAll('.slot')].map((el) => [el, { t: 'slot', i: +el.dataset.slot }])
+    const places = [...stage.querySelectorAll('.slot[data-slot]')].map((el) => [el, { t: 'slot', i: +el.dataset.slot }])
       .concat([...stage.querySelectorAll('.col')].map((el) => [el, { t: 'col', i: +el.dataset.col }]));
     for (const [el, dest] of places) {
       if (sameSrc(d.src, dest)) continue;
@@ -878,7 +907,7 @@
     const err = K.placeError(state.L, state.s, ids, over), from = endDrag();
     if (!err) { doMove(src, ids, over, from); return; }
     if (over.t === 'slot') refuse(ids, err);
-    else setHint(card(ids[0]).kind === 'cat' ? 'A CATEGORY CARD GOES ON AN EMPTY SLOT' : 'A WORD ONLY STACKS ON ITS OWN KIND', true);
+    else refuseCol(ids, err);
     render(capture(from)); // they slide back
     if (over.t === 'slot') shake([slotEl(over.i)]);
   }
@@ -899,6 +928,7 @@
     let el;
     if (t.closest('#stock')) onStock();
     else if (t.closest('#waste .kcard:not(.under)')) onWaste();
+    else if (t.closest('#lockedSlot')) addSlot();
     else if ((el = t.closest('.slot'))) onSlot(+el.dataset.slot);
     else if ((el = t.closest('.col'))) { const c = t.closest('[data-id]'); onCol(+el.dataset.col, c ? +c.dataset.id : null); }
     else clearSel();
@@ -968,7 +998,7 @@
     renderBadges(result);
 
     $('gathered').classList.toggle('many', L.cats.length > 4);
-    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(F.sentence(c.name))}</b><p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p></div>`).join('');
+    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(F.sentence(c.name))}</b>${c.pictures ? `<p class="pics" role="img" aria-label="${esc(c.words.map(titleCase).join(', '))}">${c.pictures.map((id) => picture(id, '')).join('')}</p>` : `<p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p>`}</div>`).join('');
     $('doneStats').textContent = isZen() ? '' : [plural(state.moves, 'MOVE', 'MOVES'), plural(state.misses, 'MISS', 'MISSES'), plural(state.undosUsed, 'UNDO', 'UNDOS')].join(' · ');
     $('nextBtn').textContent = daily ? 'BACK TO MENU' : 'NEXT LEVEL';
     $('done').hidden = false;

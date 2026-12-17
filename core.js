@@ -13,6 +13,8 @@
  *   cols   - tableau columns. Face-down cards underneath, face-up on top.
  *            A run of face-up words of one category moves together. A run
  *            goes onto an empty column, or onto a word of its own category.
+ *            A category card can also rest on a word of its own category. Nothing
+ *            goes on top of it until it has moved to a slot (or off the column).
  *
  * State shape (plain JSON, so it saves and undoes easily):
  *   { cols: [[id]], down: [n], stock: [id], waste: [id],
@@ -102,7 +104,8 @@
   // DEAL numbers this way of choosing. Saves keep it, so a level begun under
   // the first way (each level on its own) can be finished with its own cards.
   // (The seed was picked so the first levels open with plain, friendly categories.)
-  const DEAL = 2;
+  // Deal 3 is deal 2 with picture groups added (see addPictures).
+  const DEAL = 3;
   function levelPicks(bankSize, level) {
     let from = 0;
     for (let n = 1; n < level; n++) from += levelSpec(n).cats;
@@ -155,6 +158,59 @@
     throw new Error('No solvable deal found');
   }
 
+  // ---------- Picture groups ----------
+  // Which deals have categories that are all pictures: every other one, from
+  // level 3 on. Deals with five or more categories get two, so a picture
+  // doesn't give its group away. `from` walks through the groups in turn, so
+  // one rests before it comes back. Returns { count, from }.
+  const picturesAt = (n, cats) => (n % 2 ? (cats >= 5 ? 2 : 1) : 0);
+  function picturePlan(mode, n, tier) {
+    if (mode === 'daily') { // n: the day, as YYYY-MM-DD
+      const d = Math.round(Date.parse(n + 'T00:00:00Z') / 864e5), count = picturesAt(d, dailySpec().cats);
+      return { count, from: ((d - 1) / 2) * count };
+    }
+    if (mode === 'practice') {
+      const count = picturesAt(n, PRACTICE[tier].cats);
+      return { count, from: ((n - 1) / 2) * count };
+    }
+    let from = 0;
+    for (let k = 3; k < n; k++) from += picturesAt(k, levelSpec(k).cats);
+    return { count: n < 3 ? 0 : picturesAt(n, levelSpec(n).cats), from };
+  }
+  // Swap some categories of a finished deal for picture groups. Every card
+  // keeps its place and its category, so the same moves still win it and par
+  // stays the same. A group never lies beside a word category it could be
+  // confused with.
+  function addPictures(L, groups, plan, seed) {
+    if (!plan.count) return L;
+    const r = rng(hashString('pictures:' + seed)), n = groups.length;
+    const order = shuffle(L.cats.map((_, i) => i), r);
+    const due = Array.from({ length: plan.count }, (_, k) => (plan.from + k) % n);
+    const wordsWithout = (swap) => L.cats.filter((_, i) => !swap.includes(i)).map((c) => c.name);
+    const suits = (g, words) => !groups[g].avoid.some((name) => words.includes(name));
+    // Take out the word categories the groups would be confused with, if that does it.
+    const choices = plan.count === 1 ? order.map((i) => [i]) : order.flatMap((i, x) => order.slice(x + 1).map((j) => [i, j]));
+    const swap = choices.find((c) => due.every((g) => suits(g, wordsWithout(c)))) || choices[0];
+    const words = wordsWithout(swap), used = new Set(due);
+    for (const [k, ci] of swap.entries()) {
+      // Otherwise a group from about half way round steps in, as that one isn't due soon.
+      let i = due[k];
+      for (let d = Math.floor(n / 2); !suits(i, words) && d < n + Math.floor(n / 2); d++) if (!used.has((due[k] + d) % n)) i = (due[k] + d) % n;
+      if (!suits(i, words)) continue; // nothing suits: the words stay
+      used.add(i);
+      const g = groups[i];
+      const cat = L.cats[ci], ids = shuffle(Object.keys(g.pictures), r).slice(0, L.need[ci]);
+      if (ids.length < L.need[ci]) continue;
+      Object.assign(cat, { name: g.name, words: ids.map((id) => g.pictures[id]), pictures: ids });
+      L.cards.filter((c) => c.cat === ci).forEach((c) => {
+        if (c.kind === 'cat') { c.text = g.name; return; }
+        const k = c.id - L.cards.findIndex((x) => x.cat === ci) - 1;
+        c.text = cat.words[k]; c.picture = ids[k];
+      });
+    }
+    return L;
+  }
+
   // ---------- Rules ----------
   const clone = (s) => ({
     cols: s.cols.map((c) => c.slice()), down: s.down.slice(), stock: s.stock.slice(), waste: s.waste.slice(),
@@ -199,6 +255,10 @@
       if (!col.length) return '';
       const top = L.cards[col[col.length - 1]];
       if (top.kind !== 'word') return 'on-category';
+      if (first.kind === 'cat') {
+        if (L.cats[first.cat].mystery) return 'mystery'; // trying it on words would give its name away
+        return first.cat === top.cat ? '' : 'wrong-kind';
+      }
       if (ids.some((id) => L.cards[id].kind !== 'word' || L.cards[id].cat !== top.cat)) return 'wrong-kind';
       return '';
     }
@@ -246,7 +306,9 @@
   // Every move that makes progress, for the hint, the stuck check and the solver.
   // Deck cards count as reachable from anywhere in the deck (you can always
   // draw round to them); `pool: true` marks those.
-  function usefulMoves(L, s) {
+  // `rest`: also resting a category card on a word of its own category. Deals are
+  // made and par is counted without it, so levels stay as they always were.
+  function usefulMoves(L, s, rest = false) {
     const out = [];
     const pool = s.stock.concat(s.waste);
     const wasteTop = s.waste.length ? s.waste[s.waste.length - 1] : -1;
@@ -277,14 +339,15 @@
     for (let c = 0; c < s.cols.length; c++) {
       const run = topRun(L, s, c);
       if (!run.length) continue;
-      const rest = s.cols[c].length - run.length;
-      if (rest === 0 && s.cols.some((col, j) => j !== c && !col.length)) continue; // empty to empty: pointless
-      const reveals = rest > 0 && rest === s.down[c];
-      const empties = rest === 0;
+      const left = s.cols[c].length - run.length, isCat = L.cards[run[0]].kind === 'cat';
+      if (left === 0 && s.cols.some((col, j) => j !== c && !col.length)) continue; // empty to empty: pointless
+      const reveals = left > 0 && left === s.down[c];
+      const empties = left === 0;
       if (!reveals && !empties) continue;
       for (let d = 0; d < s.cols.length; d++) {
         if (d === c) continue;
         if (!s.cols[d].length && empties) continue;
+        if (isCat && s.cols[d].length && !rest) continue;
         if (!placeError(L, s, run, { t: 'col', i: d })) out.push({ src: { t: 'col', i: c }, ids: run, dest: { t: 'col', i: d } });
       }
     }
@@ -296,7 +359,8 @@
   // Depth-first search over the useful moves, safe ones (a word onto its own
   // pile) first. Knows the face-down cards, like any solitaire solver.
   // Returns { ok, moves, proved }: proved=true means it looked everywhere.
-  function solve(L, start, limit = 40000) {
+  // `rest`: see usefulMoves.
+  function solve(L, start, limit = 40000, rest = false) {
     const seen = new Set();
     let nodes = 0;
     const key = (s) => {
@@ -311,7 +375,7 @@
       const k = key(s);
       if (seen.has(k)) return false;
       seen.add(k);
-      const moves = usefulMoves(L, s);
+      const moves = usefulMoves(L, s, rest);
       // A safe move never hurts, so take it and don't branch.
       const safe = moves.find((m) => m.safe);
       const list = safe ? [safe] : moves;
@@ -329,7 +393,7 @@
     return { ok, moves: ok ? path.slice() : [], proved: !ok && nodes <= limit, nodes };
   }
 
-  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
+  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, picturePlan, addPictures, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
   root.KindredCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 /* How big the cards are, and how words fit on them.
  *
- * Cards are as large as the screen allows, and stay the same size for the
+ * Every card is the same size, on a grid five across, and stays that size for the
  * whole level. Long words break onto a second line (see KINDRED_BREAKS in
  * words.js) before they would get smaller than MIN_LABEL.
  */
@@ -90,30 +90,27 @@
     return best;
   }
 
+  // Every card, pile and slot is the same size, on a grid five cards wide, so a card
+  // looks the same on every level. Boards with fewer columns use fewer places.
+  const ASPECT = 1.35;
   function tallSize({ w, h, cols, slots, down, large }) {
-    const g = w < 330 ? 5 : w < 400 ? 7 : 9;
-    const widest = Math.min(128, (w - g * (cols - 1)) / cols);
-    const label = (cw) => labelFor(cw, large);
-    // `room` runs from 0 (snug) to 1.6 (airy): taller cards, wider overlaps and gaps.
-    const at = (cw, room) => {
-      const fs = label(cw), ch = cw * (1.3 + 0.2 * room);
-      const d = { cw, ch, g, room, label: fs, gap: 9 + 11 * room, sh: clamp(ch * (0.78 + 0.12 * room), 58, 128), dOff: clamp(ch * (0.1 + 0.05 * room), 7, 22), uOff: Math.max(fs + 8, ch * (0.2 + 0.05 * room)) };
-      d.need = d.ch + d.gap + d.sh + d.gap + d.ch + d.dOff * down + d.uOff * 2.4;
+    const g = w < 330 ? 5 : w < 400 ? 7 : 8;
+    const cells = Math.max(cols, slots);
+    const at = (cw, air) => {
+      const ch = cw * ASPECT, fs = clamp(cw * (large ? 0.28 : 0.25), MIN_LABEL + 1, large ? 34 : 31);
+      const d = { cw, ch, g, room: air, label: fs, gap: 9 + 5 * air, air: 22 * air, sh: ch, dOff: clamp(ch * (0.13 + 0.075 * air), 7, 36), uOff: Math.max(fs + 8, ch * 0.28) };
+      d.need = ch * 3 + d.gap * 2 + d.air + d.dOff * down + d.uOff * 2.4;
       return d;
     };
     let best = null;
-    for (let cw = widest; !best; cw -= 1) {
-      // Take the largest card that still leaves some air, on small screens any that fits.
-      const least = cw > 74 ? 0.3 : 0;
-      for (let room = 1.6; room >= least - 1e-9; room -= 0.1) { const d = at(cw, room); if (d.need <= h) { best = d; break; } }
+    for (let cw = Math.min(128, (w - g * 4) / 5, (w - g * (cells - 1)) / cells); !best; cw -= 1) {
+      for (let air = 1; air >= -1e-9; air -= 0.1) { const d = at(cw, air); if (d.need <= h) { best = d; break; } }
       if (!best && cw < 44) best = at(44, 0);
     }
-    // Narrow decks of columns spread out a little; trays share the same total width.
-    best.cg = cols < 5 ? Math.min(g + 8, (w - best.cw * cols) / (cols - 1)) : g;
-    best.gridW = best.cw * cols + best.cg * (cols - 1);
-    best.sg = g;
-    best.sw = Math.min((best.gridW - g * (slots - 1)) / slots, best.cw * 1.75);
-    best.colH = h - best.ch - best.sh - best.gap * 2;
+    best.cg = best.sg = g;
+    best.sw = best.cw;
+    best.gridW = best.cw * cells + g * (cells - 1);
+    best.colH = h - best.ch - best.sh - best.gap * 2 - best.air;
     return best;
   }
 
