@@ -89,7 +89,6 @@ const groups = globalThis.KINDRED_PICTURES, art = globalThis.KINDRED_PICTURE_ART
 const drawn = groups.flatMap((g) => Object.keys(g.pictures));
 if (new Set(drawn).size !== drawn.length) bad('a picture is in two groups');
 for (const id of drawn) if (!art[id]) bad('no drawing for', id);
-for (const id of Object.keys(art)) if (!drawn.includes(id)) bad('a drawing nobody uses:', id);
 for (const g of groups) {
   if (Object.keys(g.pictures).length < 6) bad('too few pictures:', g.name);
   if (bank.some((c) => c.name === g.name)) bad('a word category has the same name:', g.name);

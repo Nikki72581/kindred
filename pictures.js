@@ -25,3 +25,40 @@ window.KINDRED_PICTURES = [
   { name: 'PLAY BALL', pictures: { soccer: 'SOCCER', basketball: 'BASKETBALL', baseball: 'BASEBALL', tennis: 'TENNIS', volleyball: 'VOLLEYBALL', football: 'FOOTBALL', bowling: 'BOWLING' }, avoid: ['___ BALL'] },
   { name: 'TOOLBOX', pictures: { hammer: 'HAMMER', wrench: 'WRENCH', screwdriver: 'SCREWDRIVER', saw: 'SAW', ladder: 'LADDER', axe: 'AXE', bolt: 'BOLT' }, avoid: ['GARDEN TOOLS', 'KITCHEN TOOLS', 'OFFICE SUPPLIES', 'CAMPING'] },
 ];
+
+/* The bigger library (deal 4, see library.js): the groups above, also kept apart
+ * from its new word groups, and 12 more. `avoid` can name picture groups too.
+ * The list above stays as it is, for levels begun before this.
+ */
+(function () {
+  const MORE_AVOID = {
+    'ON THE FARM': ['THE BARNYARD', 'BABY ANIMALS', 'ANIMAL SOUNDS', 'BIRDS', '___ HOUSE'],
+    'IN THE WOODS': ['SAFARI ANIMALS', 'BABY ANIMALS', 'ANIMAL HOMES'],
+    'FRUIT BOWL': ['___ PIE', 'PIZZA TOPPINGS', 'ICE CREAM', 'PURPLE SHADES', '___ CAKE'],
+    'SWEET TREATS': ['DESSERTS', 'CANDY', 'ICE CREAM', '___ PIE', 'HALLOWEEN', 'SUMMER DAYS', 'BIRTHDAY PARTY', 'TASTES'],
+    'UNDER THE SEA': ['THE ARCTIC', 'FISHING TRIP', 'SUSHI BAR', '___ BIRD', '___ CAKE'],
+    'ON THE GO': ['BOATS', 'TRAIN TRAVEL', 'IN THE CITY', 'PARTS OF A CAR', 'PARTS OF A BIKE', 'AT THE AIRPORT', 'TOY CHEST'],
+    'MAKING MUSIC': ['ROCK BAND', 'READING MUSIC', 'COMPUTERS', '___ BOX'],
+    'LOOK UP': ['PLANETS', 'SPACE TRAVEL', 'ZODIAC SIGNS', 'TAROT CARDS', 'SIGNS OF SPRING'],
+    'TINY CRAWLERS': ['INSECTS', 'SWIMMING', 'THE DESERT'],
+    'VEGGIE PATCH': ['SALADS', 'PIZZA TOPPINGS', 'AUTUMN', 'PURPLE SHADES', 'CONDIMENTS'],
+    'THINGS TO WEAR': ['IN THE CLOSET', 'SHOES', 'SEWING', 'LAUNDRY DAY', 'JEWELRY', '___ BOX'],
+    'PLAY BALL': ['SPORTS', 'BASEBALL GAME', 'GOLF COURSE', 'RECESS', '___ HOUSE', '___ ROOM'],
+    'TOOLBOX': ['WOODSHOP', 'PARTS OF A CAR', '___ HORSE', '___ BOX'],
+  };
+  const NEW = [
+    { name: 'IN BLOOM', pictures: { tulip: 'TULIP', rose: 'ROSE', sunflower: 'SUNFLOWER', hibiscus: 'HIBISCUS', hyacinth: 'HYACINTH', blossom: 'CHERRY BLOSSOM', lotus: 'LOTUS' }, avoid: ['FLOWERS', 'SIGNS OF SPRING', 'TEAS', 'YOGA CLASS', 'TREES', 'PURPLE SHADES'] },
+    { name: 'TAKEOUT', pictures: { hamburger: 'HAMBURGER', pizza: 'PIZZA', 'hot-dog': 'HOT DOG', fries: 'FRENCH FRIES', taco: 'TACO', burrito: 'BURRITO', sandwich: 'SANDWICH' }, avoid: ['SANDWICHES', 'TACO NIGHT', 'PIZZA TOPPINGS', 'SUMMER DAYS'] },
+    { name: 'ON SAFARI', pictures: { lion: 'LION', elephant: 'ELEPHANT', giraffe: 'GIRAFFE', zebra: 'ZEBRA', rhino: 'RHINO', hippo: 'HIPPO', leopard: 'LEOPARD' }, avoid: ['SAFARI ANIMALS', 'KINDS OF CAT', 'THE RAINFOREST', '___ FISH', 'BABY ANIMALS', 'IN THE WOODS', 'ON THE FARM'] },
+    { name: 'AT MY DESK', pictures: { pencil: 'PENCIL', paperclip: 'PAPERCLIP', scissors: 'SCISSORS', laptop: 'LAPTOP', ruler: 'RULER', notebook: 'NOTEBOOK', pushpin: 'PUSHPIN' }, avoid: ['OFFICE SUPPLIES', 'WRITING TOOLS', 'COMPUTERS', 'ART SUPPLIES', 'THE LIBRARY', 'MATH CLASS', '___ BOOK', 'SEWING'] },
+    { name: 'CAMPING TRIP', pictures: { tent: 'TENT', fire: 'FIRE', backpack: 'BACKPACK', 'hiking-boot': 'HIKING BOOT', compass: 'COMPASS', flashlight: 'FLASHLIGHT', canoe: 'CANOE' }, avoid: ['CAMPING', 'BOATS', 'SHOES', 'FISHING TRIP', 'WAYS TO WALK', '___ BALL', '___ LIGHT', 'ON THE GO'] },
+    { name: 'BREAKFAST TIME', pictures: { pancakes: 'PANCAKES', waffle: 'WAFFLE', bacon: 'BACON', bagel: 'BAGEL', croissant: 'CROISSANT', 'fried-egg': 'FRIED EGG', butter: 'BUTTER' }, avoid: ['BREAKFAST', 'BREADS', 'BAKING', 'SANDWICHES', 'PIZZA TOPPINGS', 'TAKEOUT', '___ LINE'] },
+    { name: 'MAKE BELIEVE', pictures: { dragon: 'DRAGON', unicorn: 'UNICORN', crown: 'CROWN', castle: 'CASTLE', 'magic-wand': 'MAGIC WAND', 'crystal-ball': 'CRYSTAL BALL', troll: 'TROLL' }, avoid: ['MYTHICAL BEASTS', 'FAIRY TALES', 'MAGIC SHOW', 'CASTLE PARTS', 'TAROT CARDS', 'CHESS', 'HALLOWEEN'] },
+    { name: 'BATH TIME', pictures: { bathtub: 'BATHTUB', soap: 'SOAP', toothbrush: 'TOOTHBRUSH', shower: 'SHOWER', bubbles: 'BUBBLES', sponge: 'SPONGE', lotion: 'LOTION' }, avoid: ['IN THE BATHROOM', 'SPA DAY', 'LAUNDRY DAY', 'KITCHEN TOOLS', '___ CAKE', 'SIGNS OF SPRING', '___ LINE', '___ ROOM'] },
+    { name: 'BIRDS OF A FEATHER', pictures: { flamingo: 'FLAMINGO', parrot: 'PARROT', peacock: 'PEACOCK', swan: 'SWAN', eagle: 'EAGLE', penguin: 'PENGUIN', turkey: 'TURKEY' }, avoid: ['BIRDS', 'THE RAINFOREST', 'THE ARCTIC', 'PIRATES', 'SANDWICHES', 'IN THE WOODS', 'ON THE FARM'] },
+    { name: 'PARTY TIME', pictures: { balloon: 'BALLOON', cake: 'CAKE', gift: 'GIFT', 'party-popper': 'PARTY POPPER', pinata: 'PINATA', confetti: 'CONFETTI', sparkler: 'SPARKLER' }, avoid: ['BIRTHDAY PARTY', 'PAPER CRAFTS', 'THINGS THAT FLY', '___ CAKE', 'CHRISTMAS', 'DESSERTS', 'THINGS THAT GLOW', 'SWEET TREATS', '___ LINE'] },
+    { name: 'AROUND THE HOUSE', pictures: { couch: 'COUCH', bed: 'BED', chair: 'CHAIR', door: 'DOOR', mirror: 'MIRROR', window: 'WINDOW', television: 'TELEVISION' }, avoid: ['LIVING ROOM', 'PARTS OF A HOUSE', '___ ROOM', '___ WAY', 'IN THE BATHROOM', 'BEDTIME', 'RHYMES WITH BEAR', 'MAGIC SHOW', 'BATH TIME'] },
+    { name: 'IN THE KITCHEN', pictures: { teapot: 'TEAPOT', spoon: 'SPOON', knife: 'KNIFE', salt: 'SALT', chopsticks: 'CHOPSTICKS', bowl: 'BOWL', mug: 'MUG' }, avoid: ['KITCHEN TOOLS', 'SUSHI BAR', 'TEAS', 'COFFEE ORDERS', 'BREAKFAST', 'WAYS TO COOK', 'WINTER THINGS', 'BREAKFAST TIME', 'BATH TIME'] },
+  ];
+  window.KINDRED_PICTURE_LIBRARY = window.KINDRED_PICTURES.map((g) => ({ ...g, avoid: g.avoid.concat(MORE_AVOID[g.name]) })).concat(NEW);
+})();

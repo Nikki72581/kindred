@@ -1,12 +1,13 @@
 /* How big the cards are, and how words fit on them.
  *
  * Every card is the same size, on a grid five across, and stays that size for the
- * whole level. Long words break onto a second line (see KINDRED_BREAKS in
- * words.js) before they would get smaller than MIN_LABEL.
+ * whole level. A long word shrinks to stay on one line, and only breaks onto a
+ * second (see KINDRED_BREAKS) if it would get smaller than ONE_LINE.
  */
 (function (root) {
   'use strict';
   const MIN_LABEL = 12;  // smallest lettering on a card, wherever the card allows
+  const ONE_LINE = 11;   // a long word may shrink to this before it is broken onto two lines
   // The words have a face of their own: narrow, open and easy to read when small.
   const FONT = '"Cabin Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,11 +15,11 @@
   // ---------- Measuring ----------
   const widths = new Map();
   let pen = null;
-  // Width of a text in the bold card lettering, as a multiple of the font size.
+  // Width of a text in the card lettering, as a multiple of the font size.
   function em(text) {
     if (!widths.has(text)) {
       pen = pen || document.createElement('canvas').getContext('2d');
-      pen.font = `700 100px ${FONT}`;
+      pen.font = `600 100px ${FONT}`;
       widths.set(text, pen.measureText(text).width / 100);
     }
     return widths.get(text);
@@ -26,13 +27,14 @@
   const forgetWidths = () => widths.clear(); // once the real font has loaded
 
   // The word bank is in capitals; cards are easier to read in ordinary writing.
-  const sentence = (text) => text.toLowerCase().replace(/[a-z]/, (m) => m.toUpperCase());
+  const sentence = (text) => (root.KINDRED_SPELLING && root.KINDRED_SPELLING[text]) || text.toLowerCase().replace(/[a-z]/, (m) => m.toUpperCase());
   const broken = (word) => { const b = root.KINDRED_BREAKS[word.toUpperCase()]; return b ? [word.slice(0, b[0].length) + '-', word.slice(b[0].length)] : null; };
 
   // One word on a card: { lines, size, space }. `space` is the letter spacing in em.
-  function fitWord(text, width, max) {
+  // `least`: it stays on one line down to this size. Large text breaks words sooner.
+  function fitWord(text, width, max, least = ONE_LINE) {
     const tight = width / (em(text) + 0.01 * text.length);
-    if (tight >= MIN_LABEL + 1) return { lines: [text], size: Math.min(max, tight), space: 0.01 };
+    if (tight >= (text.includes(' ') ? MIN_LABEL + 1 : least)) return { lines: [text], size: Math.min(max, tight), space: 0.01 };
     const parts = text.includes(' ') ? text.split(' ') : broken(text);
     if (parts) {
       const size = width / Math.max(...parts.map((p) => em(p) + 0.01 * p.length));
@@ -55,7 +57,7 @@
       }
       return lines.every(fits) && lines.length * size * 1.08 <= height ? { lines, size, space } : null;
     };
-    for (let s = max; s >= MIN_LABEL; s -= 0.5) { const r = wrap(s, false); if (r) return r; }
+    for (let s = max; s >= ONE_LINE; s -= 0.5) { const r = wrap(s, false); if (r) return r; }
     for (let s = max; s >= 9; s -= 0.5) { const r = wrap(s, true); if (r) return r; }
     return { lines: text.split(' '), size: 9, space: 0 };
   }
@@ -130,7 +132,7 @@
     return out;
   }
 
-  const api = { MIN_LABEL, FONT, clamp, em, forgetWidths, sentence, fitWord, fitName, boardSize, squeeze };
+  const api = { MIN_LABEL, ONE_LINE, FONT, clamp, em, forgetWidths, sentence, fitWord, fitName, boardSize, squeeze };
   root.KindredLayout = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
