@@ -219,11 +219,25 @@
     selectFrom({ t: 'waste' });
   }
 
+  const COVERED = 'MOVE THE CATEGORY CARD TO A SLOT FIRST';
+  // Why a column won't take these cards.
+  function refuseCol(ids, err) {
+    const cat = card(ids[0]).kind === 'cat';
+    setHint(err === 'on-category' && !cat ? COVERED : err === 'mystery' ? 'A MYSTERY CARD NEEDS AN EMPTY SLOT OR COLUMN' : cat ? 'A CATEGORY CARD GOES ON A SLOT OR ON ITS OWN KIND' : 'A CARD ONLY STACKS ON ITS OWN KIND', true);
+  }
   function onCol(i, tappedId) {
     const sel = state.sel;
     if (sel) {
       if (sameSrc(sel.src, { t: 'col', i })) return autoSend();
-      if (!K.placeError(state.L, state.s, sel.ids, { t: 'col', i })) return doMove(sel.src, sel.ids, { t: 'col', i });
+      const err = K.placeError(state.L, state.s, sel.ids, { t: 'col', i });
+      if (!err) return doMove(sel.src, sel.ids, { t: 'col', i });
+      const onto = state.s.cols[i].length ? card(state.s.cols[i].at(-1)) : null;
+      if (err === 'on-category' && card(sel.ids[0]).kind === 'word' && card(sel.ids[0]).cat === onto.cat && !state.L.cats[onto.cat].mystery) {
+        shake(sel.ids.map(cardEl));
+        state.sel = null; render();
+        setHint(COVERED, true);
+        return;
+      }
     }
     const col = state.s.cols[i];
     if (!col.length) return;
@@ -311,7 +325,10 @@
         sfx('reveal');
         setHint(`THE MYSTERY IS ${cat.name}`);
       } else { sfx('place', ids.length); setHint(defaultHint()); }
-    } else { sfx('place', ids.length); buzz('clear'); setHint(defaultHint()); }
+    } else {
+      sfx('place', ids.length); buzz('clear');
+      setHint(card(ids[0]).kind === 'cat' && s.cols[dest.i].length > 1 ? 'RESTING HERE · MOVE IT TO A SLOT TO OPEN ITS PILE' : defaultHint());
+    }
     if (res.flipped >= 0) setTimeout(() => sfx('flip'), 120);
     render(before);
     if (toPile) flyGhosts(ghosts, dest.i, res.gathered, opening);
@@ -324,7 +341,7 @@
     saveNow();
     updateHud();
     refreshGuide();
-    if (!K.usefulMoves(state.L, state.s).length) {
+    if (!K.usefulMoves(state.L, state.s, true).length) {
       const noSlot = state.s.slots.every((x) => x.cat !== -1);
       setHint(noSlot && state.slotLeft ? 'NO MOVES LEFT · TRY UNDO OR ADD A SLOT' : 'NO MOVES LEFT · TRY UNDO OR RESTART', true);
     }
@@ -397,14 +414,16 @@
     state.hintRest = performance.now() + HINT_REST_MS;
     restHint(true);
     setTimeout(() => restHint(false), HINT_REST_MS);
-    const res = K.solve(state.L, state.s, SOLVER_LIMIT);
+    // The usual way first; failing that, with category cards resting on their own kind.
+    let res = K.solve(state.L, state.s, SOLVER_LIMIT);
+    if (!res.ok) res = K.solve(state.L, state.s, SOLVER_LIMIT, true);
     let m = res.ok ? res.moves[0] : null;
     if (!res.ok && res.proved) {
       setHint(state.slotLeft ? 'NO WAY THROUGH FROM HERE · TRY UNDO OR A NEW SLOT' : 'NO WAY THROUGH FROM HERE · TRY UNDO OR RESTART', true);
       return;
     }
     if (!m) {
-      const all = K.usefulMoves(state.L, state.s);
+      const all = K.usefulMoves(state.L, state.s, true);
       m = all.find((x) => x.safe) || all[0];
     }
     if (!m) { setHint('NO MOVES LEFT · TRY UNDO OR RESTART', true); return; }
@@ -416,7 +435,7 @@
       setHint('TURN THE DECK · WHAT YOU NEED IS IN THERE');
     } else {
       state.hint = { ids: m.ids, slot: m.dest.t === 'slot' ? m.dest.i : -1, col: m.dest.t === 'col' ? m.dest.i : -1 };
-      setHint(m.dest.t === 'col' ? 'MOVE THESE TO UNCOVER A CARD' : card(m.ids[0]).kind === 'cat' ? 'OPEN A PILE WITH THIS CATEGORY' : 'THIS ONE BELONGS HERE');
+      setHint(m.dest.t === 'col' ? (card(m.ids[0]).kind === 'cat' && state.s.cols[m.dest.i].length ? 'REST THIS ON ITS OWN KIND FOR NOW' : 'MOVE THESE TO UNCOVER A CARD') : card(m.ids[0]).kind === 'cat' ? 'OPEN A PILE WITH THIS CATEGORY' : 'THIS ONE BELONGS HERE');
     }
     state.sel = null;
     render();
@@ -827,7 +846,7 @@
     try { stage.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
     sfx('tap');
     render();
-    setHint(card(ids[0]).kind === 'cat' ? 'DROP IT ON AN EMPTY SLOT' : ids.length > 1 ? `${ids.length} ${card(ids[0]).picture ? 'PICTURES' : 'WORDS'} OF ONE KIND` : card(ids[0]).picture ? `${card(ids[0]).text} · DROP IT WHERE IT BELONGS` : 'DROP IT WHERE IT BELONGS');
+    setHint(card(ids[0]).kind === 'cat' ? (state.L.cats[card(ids[0]).cat].mystery ? 'DROP IT ON AN EMPTY SLOT' : 'DROP IT ON A SLOT OR ON ITS OWN KIND') : ids.length > 1 ? `${ids.length} ${card(ids[0]).picture ? 'PICTURES' : 'WORDS'} OF ONE KIND` : card(ids[0]).picture ? `${card(ids[0]).text} · DROP IT WHERE IT BELONGS` : 'DROP IT WHERE IT BELONGS');
   }
   function moveDrag(e) {
     const d = state.drag;
@@ -888,7 +907,7 @@
     const err = K.placeError(state.L, state.s, ids, over), from = endDrag();
     if (!err) { doMove(src, ids, over, from); return; }
     if (over.t === 'slot') refuse(ids, err);
-    else setHint(card(ids[0]).kind === 'cat' ? 'A CATEGORY CARD GOES ON AN EMPTY SLOT' : 'A CARD ONLY STACKS ON ITS OWN KIND', true);
+    else refuseCol(ids, err);
     render(capture(from)); // they slide back
     if (over.t === 'slot') shake([slotEl(over.i)]);
   }

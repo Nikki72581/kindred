@@ -8,6 +8,7 @@ Its look (paper tones, Cormorant Garamond, light and dark themes), menu and app 
 - Every word belongs to one **category**. Gather all of a category's words onto its pile to clear it.
 - **Picture groups:** in every other level from level 3, some categories are all pictures instead of words. The category card still has a written name, and picking a picture up shows what it's called.
 - **Open a pile** by putting a **category card** (the card with the colored border) on an empty slot. A full pile is gathered and frees its slot. There are fewer slots than categories, so choosing which kind to open is the strategy.
+- **Resting a category card:** it can also go on a face-up word (or picture) of its own category in a column, which frees the place it came from. Nothing stacks on it there. It moves on alone, to a slot or elsewhere, and the cards under it can be played again. A mystery card can't rest on words, as that would give its name away. Deals and par are worked out without this move; hints use it only when nothing else wins.
 - **Drag a word to where it goes,** or tap it and then tap the place: its pile, an empty column, or a word of the same kind in another column. Face-up words of one kind move together. Tap a word **twice** to send it straight to its pile, or to put it back down if that pile isn't open yet.
 - **Tap the deck** to turn a card over. When it runs out, tapping turns the pile back over (no limit).
 - **Mystery piles (? ? ?):** from level 6, every third level hides one category's name. Its name shows once three of its words are in.

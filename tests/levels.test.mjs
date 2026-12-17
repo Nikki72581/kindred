@@ -130,6 +130,27 @@ for (let d = 0; d < 365; d++) {
   picture(K.dailySpec(), K.dailySeed(day), `daily ${day} with pictures`, null, K.picturePlan('daily', day));
 }
 for (const tier of K.TIERS) for (let n = 1; n <= 60; n++) picture(K.practiceSpec(tier), K.practiceSeed(tier, n), `${tier} ${n} with pictures`, null, K.picturePlan('practice', n, tier));
+// ---------- Resting a category card on its own kind ----------
+{
+  // Cards: 0 = category A, 1 and 2 its words; 3 = category B, 4 and 5 its words.
+  const L = { cats: [{ mystery: false }, { mystery: false }], need: [2, 2], cards: [0, 1].flatMap((cat) => [0, 1, 2].map((k) => ({ id: cat * 3 + k, cat, kind: k ? 'word' : 'cat' }))) };
+  const s = { cols: [[4, 0], [1], [3]], down: [1, 0, 0], stock: [2, 5], waste: [], slots: [{ cat: -1, words: [] }], done: [false, false], placed: 0 };
+  const to = (i) => ({ t: 'col', i });
+  if (K.placeError(L, s, [0], to(1))) bad('a category card should rest on its own kind');
+  if (K.placeError(L, s, [3], to(1)) !== 'wrong-kind') bad('a category card rested on another kind');
+  if (K.placeError(L, s, [0], to(2)) !== 'on-category') bad('a category card rested on a category card');
+  L.cats[0].mystery = true;
+  if (K.placeError(L, s, [0], to(1)) !== 'mystery') bad('a mystery card gave itself away');
+  L.cats[0].mystery = false;
+  const rests = (on) => K.usefulMoves(L, s, on).some((m) => m.ids[0] === 0 && m.dest.t === 'col');
+  if (rests(false) || !rests(true)) bad('resting should only be offered when asked for');
+  const r = K.applyMove(L, s, to(0), [0], to(1));
+  if (r.flipped !== 0 || s.down[0] !== 0) bad('resting a card should turn over the one beneath');
+  if (K.placeError(L, s, [2], to(1)) !== 'on-category') bad('a word went on top of a resting category card');
+  if (K.sourceIds(L, s, to(1)).join() !== '0') bad('a resting category card should move alone');
+  K.applyMove(L, s, to(1), [0], { t: 'slot', i: 0 });
+  if (K.sourceIds(L, s, to(1)).join() !== '1' || K.placeError(L, s, [1], { t: 'slot', i: 0 })) bad('the word under it should be playable again');
+}
 console.log(`${groups.length} picture groups, ${drawn.length} pictures, dealt ${pictured} times.`);
 console.log(`${bank.length} categories, ${seen.size} words. ${400 + 730 + 750} deals checked in ${Date.now() - t0} ms (slowest ${worst} ms).`);
 process.exit(fail ? 1 : 0);

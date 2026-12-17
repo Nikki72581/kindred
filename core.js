@@ -13,6 +13,8 @@
  *   cols   - tableau columns. Face-down cards underneath, face-up on top.
  *            A run of face-up words of one category moves together. A run
  *            goes onto an empty column, or onto a word of its own category.
+ *            A category card can also rest on a word of its own category. Nothing
+ *            goes on top of it until it has moved to a slot (or off the column).
  *
  * State shape (plain JSON, so it saves and undoes easily):
  *   { cols: [[id]], down: [n], stock: [id], waste: [id],
@@ -253,6 +255,10 @@
       if (!col.length) return '';
       const top = L.cards[col[col.length - 1]];
       if (top.kind !== 'word') return 'on-category';
+      if (first.kind === 'cat') {
+        if (L.cats[first.cat].mystery) return 'mystery'; // trying it on words would give its name away
+        return first.cat === top.cat ? '' : 'wrong-kind';
+      }
       if (ids.some((id) => L.cards[id].kind !== 'word' || L.cards[id].cat !== top.cat)) return 'wrong-kind';
       return '';
     }
@@ -300,7 +306,9 @@
   // Every move that makes progress, for the hint, the stuck check and the solver.
   // Deck cards count as reachable from anywhere in the deck (you can always
   // draw round to them); `pool: true` marks those.
-  function usefulMoves(L, s) {
+  // `rest`: also resting a category card on a word of its own category. Deals are
+  // made and par is counted without it, so levels stay as they always were.
+  function usefulMoves(L, s, rest = false) {
     const out = [];
     const pool = s.stock.concat(s.waste);
     const wasteTop = s.waste.length ? s.waste[s.waste.length - 1] : -1;
@@ -331,14 +339,15 @@
     for (let c = 0; c < s.cols.length; c++) {
       const run = topRun(L, s, c);
       if (!run.length) continue;
-      const rest = s.cols[c].length - run.length;
-      if (rest === 0 && s.cols.some((col, j) => j !== c && !col.length)) continue; // empty to empty: pointless
-      const reveals = rest > 0 && rest === s.down[c];
-      const empties = rest === 0;
+      const left = s.cols[c].length - run.length, isCat = L.cards[run[0]].kind === 'cat';
+      if (left === 0 && s.cols.some((col, j) => j !== c && !col.length)) continue; // empty to empty: pointless
+      const reveals = left > 0 && left === s.down[c];
+      const empties = left === 0;
       if (!reveals && !empties) continue;
       for (let d = 0; d < s.cols.length; d++) {
         if (d === c) continue;
         if (!s.cols[d].length && empties) continue;
+        if (isCat && s.cols[d].length && !rest) continue;
         if (!placeError(L, s, run, { t: 'col', i: d })) out.push({ src: { t: 'col', i: c }, ids: run, dest: { t: 'col', i: d } });
       }
     }
@@ -350,7 +359,8 @@
   // Depth-first search over the useful moves, safe ones (a word onto its own
   // pile) first. Knows the face-down cards, like any solitaire solver.
   // Returns { ok, moves, proved }: proved=true means it looked everywhere.
-  function solve(L, start, limit = 40000) {
+  // `rest`: see usefulMoves.
+  function solve(L, start, limit = 40000, rest = false) {
     const seen = new Set();
     let nodes = 0;
     const key = (s) => {
@@ -365,7 +375,7 @@
       const k = key(s);
       if (seen.has(k)) return false;
       seen.add(k);
-      const moves = usefulMoves(L, s);
+      const moves = usefulMoves(L, s, rest);
       // A safe move never hurts, so take it and don't branch.
       const safe = moves.find((m) => m.safe);
       const list = safe ? [safe] : moves;
