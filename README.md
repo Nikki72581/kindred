@@ -6,11 +6,11 @@ Its look (paper tones, Cormorant Garamond, light and dark themes), menu and app 
 
 ## How to play
 - Every word belongs to one **category**. Gather all of a category's words onto its pile to clear it.
-- **Open a pile** by putting a **category card** (the card with the colored band) on an empty slot. A full pile is gathered and frees its slot. There are fewer slots than categories, so choosing which kind to open is the strategy.
+- **Open a pile** by putting a **category card** (the card with the colored border) on an empty slot. A full pile is gathered and frees its slot. There are fewer slots than categories, so choosing which kind to open is the strategy.
 - **Drag a word to where it goes,** or tap it and then tap the place: its pile, an empty column, or a word of the same kind in another column. Face-up words of one kind move together. Tap a word **twice** to send it straight to its pile, or to put it back down if that pile isn't open yet.
 - **Tap the deck** to turn a card over. When it runs out, tapping turns the pile back over (no limit).
 - **Mystery piles (? ? ?):** from level 6, every third level hides one category's name. Its name shows once three of its words are in.
-- **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, until you tap anywhere, press Esc or press Peek again) and **Slot** (once per level: opens one more category slot).
+- **Undo** (5 per level), **Peek** (2 per level: opens up the columns to show the face-down cards, and lists the deck, until you tap anywhere, press Esc or press Peek again) and the **locked slot** on the table (once per level: tap it to open one more category slot; on a phone held sideways it's a Slot button).
 - **Hint** (lightbulb, top left) lights up a move that leads to a win. If the level can't be won from where you are, it says so.
 - **Stars:** fewer moves and wrong guesses earn more. Three stars needs no more than par + 2 moves, at most one miss, no extra slot and no hint. A wrong guess is a word dropped on a pile it doesn't belong to.
 - **Guide me:** three short steps on your first level. Skip it any time, or play it again from How to play.
@@ -61,7 +61,7 @@ Plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
 | `saves.js` | Where progress is kept, moving old saves over, checking a save fits its deal |
 | `looks.js` | Theme colors |
 | `art.js` | Card backs, the mark on each card, celebration shapes |
-| `layout.js` | Card sizes and fitting words onto cards |
+| `layout.js` | Card sizes (one size for every card, pile and slot, five across) and fitting words onto cards |
 | `fx.js` | Drifting motes and the celebration |
 | `sound.js` | Sounds |
 | `game.js` | Runs it all: modes, taps, drawing, menu, settings |

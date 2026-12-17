@@ -269,7 +269,7 @@
     const { slots } = state.s;
     const dest = slots.findIndex((x) => x.cat === (c.kind === 'cat' ? -1 : c.cat));
     if (dest >= 0) return doMove(src, ids, { t: 'slot', i: dest });
-    if (c.kind === 'cat') setHint(state.slotLeft ? 'NO EMPTY SLOT · GATHER A PILE OR ADD A SLOT' : 'NO EMPTY SLOT · GATHER A PILE FIRST', true);
+    if (c.kind === 'cat') setHint(state.slotLeft ? 'NO EMPTY SLOT · GATHER A PILE OR OPEN THE LOCKED ONE' : 'NO EMPTY SLOT · GATHER A PILE FIRST', true);
     else { sfx('tap'); setHint(ids.length > 1 ? "PUT BACK · THEIR PILE ISN'T OPEN YET" : "PUT BACK · ITS PILE ISN'T OPEN YET"); }
     state.sel = null;
     render();
@@ -432,7 +432,7 @@
     const open = state.s.slots.find((x) => x.cat !== -1);
     const pile = open ? (state.L.cats[open.cat].mystery && open.words.length < K.MYSTERY_AT ? 'its mystery pile' : titleCase(state.L.cats[open.cat].name)) : 'its pile';
     const [title, text] = [
-      ['1 · Open a pile', move.ids.length ? 'Drag the glowing card with the colored band to an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored band. That opens a pile.'],
+      ['1 · Open a pile', move.ids.length ? 'Drag the glowing card with the colored border to an empty slot.' : 'Tap the deck to turn cards over until you find one with a colored border. That opens a pile.'],
       ['2 · Bring a word home', move.ids.length ? 'This word belongs to an open pile. Drag it there. You can also tap it, then tap the pile.' : `Tap the deck and look for a word that belongs to ${pile}.`],
       ['3 · Uncover the rest', 'Moving a word turns over the card beneath it. Words of one kind can also stack in a column. Fill a pile to gather it and free its slot.'],
     ][g - 1];
@@ -516,8 +516,8 @@
   let dims = null;
   function layout() {
     const { s, L } = state;
-    dims = F.boardSize({ w: stage.clientWidth, h: stage.clientHeight, cols: s.cols.length, slots: s.slots.length, down: Math.max(...L.state.down), large: isLarge() });
-    const px = { cw: dims.cw, ch: dims.ch, cg: dims.cg, sw: dims.sw, sh: dims.sh, sg: dims.sg, gap: dims.gap, gridW: dims.gridW };
+    dims = F.boardSize({ w: stage.clientWidth, h: stage.clientHeight, cols: s.cols.length, slots: s.slots.length + state.slotLeft, down: Math.max(...L.state.down), large: isLarge() });
+    const px = { cw: dims.cw, ch: dims.ch, cg: dims.cg, sw: dims.sw, sh: dims.sh, sg: dims.sg, gap: dims.gap, air: dims.air || 0, gridW: dims.gridW };
     if (dims.wide) px.sideW = dims.sideW;
     for (const [k, v] of Object.entries(px)) stage.style.setProperty('--' + k, v.toFixed(2) + 'px');
     stage.classList.toggle('small', dims.cw < 84);
@@ -531,7 +531,7 @@
     return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
   }
   const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
-  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 12, dims.label);
+  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 17, dims.label);
   // The lettering on a covered card, sized for the strip that sticks out. Only Peek shows a covered category.
   const stripFit = (c) => (c.kind === 'word' ? wordFit(c.text) : F.fitName(state.L.cats[c.cat].mystery ? '? ? ?' : F.sentence(c.text), dims.cw - 6, 42, F.MIN_LABEL + 1));
 
@@ -545,8 +545,8 @@
     const tag = down ? 'div' : 'button', aria = picked ? ', picked up' : '';
     if (c.kind === 'cat') {
       const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : F.sentence(c.text), n = state.L.need[c.cat];
-      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.58, dims.label + 1);
-      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="band">${label(fit, 'name')}</span><span class="foot"><b>${n}</b>${dims.cw >= 62 ? ' words' : ''}</span></${tag}>`;
+      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.6, dims.label);
+      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="corner">0/${n}</span><i class="mark"></i><span class="band">${label(fit, 'name')}</span></${tag}>`;
     }
     return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${aria}">${label(wordFit(c.text), 'w')}<i class="mark"></i></${tag}>`;
   }
@@ -564,7 +564,7 @@
     el.setAttribute('aria-label', deck.length ? `Deck, ${plural(deck.length, 'card')}. Turn one over.` : w.length ? 'Turn the deck back over' : 'The deck is empty');
     // The turned-over pile: its top card, with the one under it peeking out.
     $('waste').innerHTML = (w.length > 1 ? cardHtml(w[w.length - 2], { top: true, style: 'width:var(--cw);' }) : '')
-      + (w.length ? cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);left:${w.length > 1 ? dims.sg + 5 : 0}px;` }) : '');
+      + (w.length ? cardHtml(w[w.length - 1], { top: true, style: `width:var(--cw);left:${dims.wide && w.length < 2 ? 0 : 10}px;` }) : '');
     const under = $('waste').children.length > 1 && $('waste').firstElementChild;
     if (under) { under.classList.add('under'); under.tabIndex = -1; under.setAttribute('aria-hidden', 'true'); }
   }
@@ -572,7 +572,9 @@
   function renderSlots() {
     const { s, L } = state, sel = state.sel || state.drag, now = performance.now();
     const { sw, sh } = dims;
-    $('slots').innerHTML = s.slots.map((slot, i) => {
+    // The extra slot: a locked place on the table, until it's opened. Sideways phones use the Slot button.
+    const locked = state.slotLeft && !dims.wide ? `<button class="slot locked" id="lockedSlot" aria-label="Open one more category slot"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.500"/></svg><b class="plus" aria-hidden="true">+</b></button>` : '';
+    $('slots').innerHTML = locked + s.slots.map((slot, i) => {
       const seal = state.sealing[i];
       if (seal && now < seal.until) {
         const name = F.sentence(L.cats[seal.cat].name);
@@ -585,10 +587,10 @@
       const name = F.sentence(L.cats[slot.cat].name), hidden = isHidden(slot.cat);
       const n = slot.words.length, need = L.need[slot.cat];
       const last = n ? F.sentence(card(slot.words[n - 1]).text) : '';
-      const cls = ['slot', 'open', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
+      const cls = ['slot', 'open', !n && 'fresh', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
       const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
-        + `<span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 10, sh * 0.5 - 4, dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, Math.min(dims.label, 18)), 'w') : ''}</span>${foot}</button>`;
+        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, dims.label), 'w') : ''}</span>${foot}</button>`;
     }).join('');
   }
 
@@ -838,7 +840,7 @@
   function dropTarget(d) {
     const r = d.cards[0].rect, x0 = r.left + d.dx, y0 = r.top + d.dy;
     let best = null, most = 0.22 * r.width * r.height;
-    const places = [...stage.querySelectorAll('.slot')].map((el) => [el, { t: 'slot', i: +el.dataset.slot }])
+    const places = [...stage.querySelectorAll('.slot[data-slot]')].map((el) => [el, { t: 'slot', i: +el.dataset.slot }])
       .concat([...stage.querySelectorAll('.col')].map((el) => [el, { t: 'col', i: +el.dataset.col }]));
     for (const [el, dest] of places) {
       if (sameSrc(d.src, dest)) continue;
@@ -899,6 +901,7 @@
     let el;
     if (t.closest('#stock')) onStock();
     else if (t.closest('#waste .kcard:not(.under)')) onWaste();
+    else if (t.closest('#lockedSlot')) addSlot();
     else if ((el = t.closest('.slot'))) onSlot(+el.dataset.slot);
     else if ((el = t.closest('.col'))) { const c = t.closest('[data-id]'); onCol(+el.dataset.col, c ? +c.dataset.id : null); }
     else clearSel();
