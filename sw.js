@@ -14,7 +14,7 @@ const VERSION = 'v15';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
   '/', '/index.html', '/move-home.js?v=15', '/shared.css?v=15', '/style.css?v=15',
-  '/shared.js?v=15', '/words.js?v=15', '/core.js?v=15', '/rewards.js?v=15', '/saves.js?v=15', '/looks.js?v=15',
+  '/shared.js?v=15', '/words.js?v=15', '/pictures.js?v=15', '/picture-art.js?v=15', '/core.js?v=15', '/rewards.js?v=15', '/saves.js?v=15', '/looks.js?v=15',
   '/art.js?v=15', '/layout.js?v=15', '/fx.js?v=15', '/sound.js?v=15', '/game.js?v=15', '/more-games.js?v=15', '/more-games.css?v=15', '/pwa.js?v=15',
   '/fonts/ManropeVariable.ttf', '/manifest.webmanifest', '/favicon.svg',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',

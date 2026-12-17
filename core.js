@@ -102,7 +102,8 @@
   // DEAL numbers this way of choosing. Saves keep it, so a level begun under
   // the first way (each level on its own) can be finished with its own cards.
   // (The seed was picked so the first levels open with plain, friendly categories.)
-  const DEAL = 2;
+  // Deal 3 is deal 2 with picture groups added (see addPictures).
+  const DEAL = 3;
   function levelPicks(bankSize, level) {
     let from = 0;
     for (let n = 1; n < level; n++) from += levelSpec(n).cats;
@@ -153,6 +154,59 @@
       if (res.ok) return { ...level, state, attempt, par: res.moves.length };
     }
     throw new Error('No solvable deal found');
+  }
+
+  // ---------- Picture groups ----------
+  // Which deals have categories that are all pictures: every other one, from
+  // level 3 on. Deals with five or more categories get two, so a picture
+  // doesn't give its group away. `from` walks through the groups in turn, so
+  // one rests before it comes back. Returns { count, from }.
+  const picturesAt = (n, cats) => (n % 2 ? (cats >= 5 ? 2 : 1) : 0);
+  function picturePlan(mode, n, tier) {
+    if (mode === 'daily') { // n: the day, as YYYY-MM-DD
+      const d = Math.round(Date.parse(n + 'T00:00:00Z') / 864e5), count = picturesAt(d, dailySpec().cats);
+      return { count, from: ((d - 1) / 2) * count };
+    }
+    if (mode === 'practice') {
+      const count = picturesAt(n, PRACTICE[tier].cats);
+      return { count, from: ((n - 1) / 2) * count };
+    }
+    let from = 0;
+    for (let k = 3; k < n; k++) from += picturesAt(k, levelSpec(k).cats);
+    return { count: n < 3 ? 0 : picturesAt(n, levelSpec(n).cats), from };
+  }
+  // Swap some categories of a finished deal for picture groups. Every card
+  // keeps its place and its category, so the same moves still win it and par
+  // stays the same. A group never lies beside a word category it could be
+  // confused with.
+  function addPictures(L, groups, plan, seed) {
+    if (!plan.count) return L;
+    const r = rng(hashString('pictures:' + seed)), n = groups.length;
+    const order = shuffle(L.cats.map((_, i) => i), r);
+    const due = Array.from({ length: plan.count }, (_, k) => (plan.from + k) % n);
+    const wordsWithout = (swap) => L.cats.filter((_, i) => !swap.includes(i)).map((c) => c.name);
+    const suits = (g, words) => !groups[g].avoid.some((name) => words.includes(name));
+    // Take out the word categories the groups would be confused with, if that does it.
+    const choices = plan.count === 1 ? order.map((i) => [i]) : order.flatMap((i, x) => order.slice(x + 1).map((j) => [i, j]));
+    const swap = choices.find((c) => due.every((g) => suits(g, wordsWithout(c)))) || choices[0];
+    const words = wordsWithout(swap), used = new Set(due);
+    for (const [k, ci] of swap.entries()) {
+      // Otherwise a group from about half way round steps in, as that one isn't due soon.
+      let i = due[k];
+      for (let d = Math.floor(n / 2); !suits(i, words) && d < n + Math.floor(n / 2); d++) if (!used.has((due[k] + d) % n)) i = (due[k] + d) % n;
+      if (!suits(i, words)) continue; // nothing suits: the words stay
+      used.add(i);
+      const g = groups[i];
+      const cat = L.cats[ci], ids = shuffle(Object.keys(g.pictures), r).slice(0, L.need[ci]);
+      if (ids.length < L.need[ci]) continue;
+      Object.assign(cat, { name: g.name, words: ids.map((id) => g.pictures[id]), pictures: ids });
+      L.cards.filter((c) => c.cat === ci).forEach((c) => {
+        if (c.kind === 'cat') { c.text = g.name; return; }
+        const k = c.id - L.cards.findIndex((x) => x.cat === ci) - 1;
+        c.text = cat.words[k]; c.picture = ids[k];
+      });
+    }
+    return L;
   }
 
   // ---------- Rules ----------
@@ -329,7 +383,7 @@
     return { ok, moves: ok ? path.slice() : [], proved: !ok && nodes <= limit, nodes };
   }
 
-  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
+  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, picturePlan, addPictures, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
   root.KindredCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

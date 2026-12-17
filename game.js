@@ -121,11 +121,16 @@
       seed = mode === 'practice' ? K.practiceSeed(state.tier, state.level) : state.level;
     }
     // Numbered levels choose their categories with levelPicks. A level begun
-    // before that keeps the cards it was dealt (deal 1), until it's finished or restarted.
+    // before that keeps the cards it was dealt (deal 1), and one from before there were
+    // pictures keeps its words (deal 2), until it's finished or restarted.
     const numbered = mode === 'challenge' || mode === 'zen';
-    const build = (deal) => { state.deal = deal; state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal === K.DEAL ? K.levelPicks(BANK.length, state.level) : null); };
+    const build = (deal) => {
+      state.deal = deal;
+      state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal >= 2 ? K.levelPicks(BANK.length, state.level) : null);
+      if (deal >= 3) K.addPictures(state.L, window.KINDRED_PICTURES, K.picturePlan(numbered ? 'level' : mode, mode === 'daily' ? state.day : state.level, state.tier), seed);
+    };
     if (saved && mode !== 'daily' && saved.level !== state.level) saved = null;
-    build(numbered && saved && saved.deal !== K.DEAL ? 1 : K.DEAL);
+    build(!saved ? K.DEAL : saved.deal === 3 || saved.deal === 2 ? saved.deal : numbered ? 1 : 2);
     const fits = saved && (mode !== 'daily' || saved.day === state.day) && S.validBoard(state.L, saved.s);
     if (!fits) { saved = null; if (state.deal !== K.DEAL) build(K.DEAL); }
     const extra = bank();
@@ -198,7 +203,8 @@
     state.sel = { src, ids };
     sfx('tap');
     render();
-    setHint(ids.length > 1 ? `${ids.length} WORDS OF ONE KIND · TAP WHERE THEY GO` : 'NOW TAP WHERE IT BELONGS');
+    const one = card(ids[0]);
+    setHint(ids.length > 1 ? `${ids.length} ${one.picture ? 'PICTURES' : 'WORDS'} OF ONE KIND · TAP WHERE THEY GO` : one.picture ? `${one.text} · TAP WHERE IT BELONGS` : 'NOW TAP WHERE IT BELONGS');
   }
   function clearSel() {
     if (!state.sel) return;
@@ -225,7 +231,7 @@
     const top = K.topRun(state.L, state.s, i);
     if (sel && tappedId != null && !top.includes(tappedId)) {
       shake(sel.ids.map(cardEl));
-      setHint('A WORD ONLY STACKS ON ITS OWN KIND', true);
+      setHint('A CARD ONLY STACKS ON ITS OWN KIND', true);
       state.sel = null; render();
       return;
     }
@@ -244,7 +250,7 @@
     const sel = state.sel;
     if (!sel) {
       const slot = state.s.slots[i];
-      setHint(slot && slot.cat === -1 ? 'PUT A CATEGORY CARD HERE TO OPEN A PILE' : 'PICK A WORD FIRST · THEN TAP ITS PILE', false);
+      setHint(slot && slot.cat === -1 ? 'PUT A CATEGORY CARD HERE TO OPEN A PILE' : 'PICK A CARD FIRST · THEN TAP ITS PILE', false);
       return;
     }
     const err = K.placeError(state.L, state.s, sel.ids, { t: 'slot', i });
@@ -299,7 +305,7 @@
       buzz('clear');
       if (opening) {
         sfx('open');
-        setHint(cat.mystery ? 'A MYSTERY PILE · ITS NAME SHOWS AT THREE WORDS' : `${cat.name} IS OPEN`);
+        setHint(cat.mystery ? 'A MYSTERY PILE · ITS NAME SHOWS AT THREE CARDS' : `${cat.name} IS OPEN`);
       } else if (cat.mystery && n >= K.MYSTERY_AT && n - ids.length < K.MYSTERY_AT) {
         state.revealSlot = dest.i;
         sfx('reveal');
@@ -470,7 +476,7 @@
   }
   function defaultHint() {
     if (state.mode === 'challenge' && state.level === 1 && state.s.placed === 0) return 'DRAG A CATEGORY CARD TO AN EMPTY SLOT';
-    return 'DRAG OR TAP A WORD TO ITS PLACE';
+    return 'DRAG OR TAP A CARD TO ITS PLACE';
   }
   function levelLabel() {
     if (state.mode === 'daily') return `DAILY DECK · ${prettyDay(state.day).toUpperCase()}`;
@@ -532,6 +538,8 @@
   }
   const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
   const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 17, dims.label);
+  const picture = (id, cls) => `<span class="${cls} pic"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#pic-${id}"/></svg></span>`;
+  const face = (c, fit) => (c.picture ? picture(c.picture, 'w') : label(fit(), 'w'));
   // The lettering on a covered card, sized for the strip that sticks out. Only Peek shows a covered category.
   const stripFit = (c) => (c.kind === 'word' ? wordFit(c.text) : F.fitName(state.L.cats[c.cat].mystery ? '? ? ?' : F.sentence(c.text), dims.cw - 6, 42, F.MIN_LABEL + 1));
 
@@ -546,9 +554,9 @@
     if (c.kind === 'cat') {
       const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : F.sentence(c.text), n = state.L.need[c.cat];
       const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.6, dims.label);
-      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} words${aria}"><span class="corner">0/${n}</span><i class="mark"></i><span class="band">${label(fit, 'name')}</span></${tag}>`;
+      return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} ${state.L.cats[c.cat].pictures && !hidden ? 'pictures' : 'words'}${aria}"><span class="corner">0/${n}</span><i class="mark"></i><span class="band">${label(fit, 'name')}</span></${tag}>`;
     }
-    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${aria}">${label(wordFit(c.text), 'w')}<i class="mark"></i></${tag}>`;
+    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${c.picture ? ', picture' : ''}${aria}">${face(c, () => wordFit(c.text))}<i class="mark"></i></${tag}>`;
   }
 
   function renderDeck() {
@@ -586,11 +594,11 @@
       }
       const name = F.sentence(L.cats[slot.cat].name), hidden = isHidden(slot.cat);
       const n = slot.words.length, need = L.need[slot.cat];
-      const last = n ? F.sentence(card(slot.words[n - 1]).text) : '';
+      const lastCard = n ? card(slot.words[n - 1]) : null, last = n ? F.sentence(lastCard.text) : '';
       const cls = ['slot', 'open', !n && 'fresh', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
       const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
-        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? label(F.fitWord(last, sw - 12, dims.label), 'w') : ''}</span>${foot}</button>`;
+        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? face(lastCard, () => F.fitWord(last, sw - 12, dims.label)) : ''}</span>${foot}</button>`;
     }).join('');
   }
 
@@ -602,8 +610,8 @@
       const want = [], least = [];
       col.slice(0, -1).forEach((id, k) => {
         const c = card(id), hidden = k < d && !state.peeking;
-        const fit = hidden ? null : stripFit(c);
-        const text = fit ? fit.lines.length * fit.size * 1.04 : 0;
+        const fit = hidden || c.picture ? null : stripFit(c);
+        const text = fit ? fit.lines.length * fit.size * 1.04 : hidden ? 0 : Math.max(20, dims.cw * 0.36);
         want.push(hidden ? dims.dOff : Math.max(k < d ? 0 : dims.uOff, text + 7));
         least.push(hidden ? 5 : text + 2);
       });
@@ -819,7 +827,7 @@
     try { stage.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
     sfx('tap');
     render();
-    setHint(card(ids[0]).kind === 'cat' ? 'DROP IT ON AN EMPTY SLOT' : ids.length > 1 ? `${ids.length} WORDS OF ONE KIND` : 'DROP IT WHERE IT BELONGS');
+    setHint(card(ids[0]).kind === 'cat' ? 'DROP IT ON AN EMPTY SLOT' : ids.length > 1 ? `${ids.length} ${card(ids[0]).picture ? 'PICTURES' : 'WORDS'} OF ONE KIND` : card(ids[0]).picture ? `${card(ids[0]).text} · DROP IT WHERE IT BELONGS` : 'DROP IT WHERE IT BELONGS');
   }
   function moveDrag(e) {
     const d = state.drag;
@@ -880,7 +888,7 @@
     const err = K.placeError(state.L, state.s, ids, over), from = endDrag();
     if (!err) { doMove(src, ids, over, from); return; }
     if (over.t === 'slot') refuse(ids, err);
-    else setHint(card(ids[0]).kind === 'cat' ? 'A CATEGORY CARD GOES ON AN EMPTY SLOT' : 'A WORD ONLY STACKS ON ITS OWN KIND', true);
+    else setHint(card(ids[0]).kind === 'cat' ? 'A CATEGORY CARD GOES ON AN EMPTY SLOT' : 'A CARD ONLY STACKS ON ITS OWN KIND', true);
     render(capture(from)); // they slide back
     if (over.t === 'slot') shake([slotEl(over.i)]);
   }
@@ -971,7 +979,7 @@
     renderBadges(result);
 
     $('gathered').classList.toggle('many', L.cats.length > 4);
-    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(F.sentence(c.name))}</b><p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p></div>`).join('');
+    $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(F.sentence(c.name))}</b>${c.pictures ? `<p class="pics" role="img" aria-label="${esc(c.words.map(titleCase).join(', '))}">${c.pictures.map((id) => picture(id, '')).join('')}</p>` : `<p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p>`}</div>`).join('');
     $('doneStats').textContent = isZen() ? '' : [plural(state.moves, 'MOVE', 'MOVES'), plural(state.misses, 'MISS', 'MISSES'), plural(state.undosUsed, 'UNDO', 'UNDOS')].join(' · ');
     $('nextBtn').textContent = daily ? 'BACK TO MENU' : 'NEXT LEVEL';
     $('done').hidden = false;

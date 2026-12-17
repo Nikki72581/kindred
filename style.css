@@ -387,3 +387,16 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 .slot.locked { overflow: visible; justify-content: center; border: 1.5px solid transparent; background: var(--slot-bg); color: var(--muted); box-shadow: inset 0 3px 7px -3px var(--shade); }
 .slot.locked .plus { position: absolute; top: -7px; right: -7px; width: 23px; height: 23px; border-radius: 50%; display: grid; place-items: center; font: 600 17px/1 'Cozy Manrope', sans-serif; background: var(--ch-action); color: var(--ch-on-action); }
 .waste .under :is(.name, .corner, .mark) { visibility: hidden; }
+
+/* ---------- Picture groups: a picture where the word would be ---------- */
+.pic { display: grid; place-items: center; }
+.pic svg { display: block; width: 100%; height: 100%; }
+.kcard .w.pic { width: calc(var(--cw) * 0.66); height: calc(var(--cw) * 0.66); }
+.kcard:not(.is-top) .w.pic { height: var(--strip); padding: 3px 0 2px; }
+.slot .last .w.pic { width: calc(var(--sh) * 0.34); height: calc(var(--sh) * 0.34); }
+.gathered .pics { display: flex; flex-wrap: wrap; gap: 3px 4px; }
+.gathered .pic { width: 22px; height: 22px; }
+/* On dark cards, a pale edge keeps dark drawings clear. */
+:root[data-theme='dark'] .pic svg { filter: drop-shadow(0 0 0.6px rgba(255, 246, 230, 0.95)) drop-shadow(0 0 0.6px rgba(255, 246, 230, 0.8)); }
+/* Opened up by Peek, a hidden category card only has room for its name. */
+.kcard.peeking :is(.corner, .mark) { display: none !important; }
