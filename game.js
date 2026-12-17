@@ -16,7 +16,7 @@
   'use strict';
   const K = window.KindredCore, R = window.KindredRewards, S = window.KindredSaves, T = window.KindredLooks;
   const A = window.KindredArt, F = window.KindredLayout, Kit = window.CalmKit, Sound = window.KindredSound;
-  const BANK = window.KINDRED_WORDS;
+  const BANK = window.KINDRED_WORDS, LIBRARY = window.KINDRED_LIBRARY;
 
   // ---------- Tuning ----------
   const UNDOS = 5;            // undos per level
@@ -38,7 +38,7 @@
   S.migrate(store, Kit.validDate);
 
   const prettyDay = (key) => Kit.dayName(key, true);
-  const titleCase = (w) => w.toLowerCase().replace(/(^|[\s-])\S/g, (m) => m.toUpperCase());
+  const titleCase = (w) => (window.KINDRED_SPELLING || {})[w] || w.toLowerCase().replace(/(^|[\s-])\S/g, (m) => m.toUpperCase());
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   const oneOf = (list, v, d) => (list.includes(v) ? v : d);
 
@@ -122,15 +122,17 @@
     }
     // Numbered levels choose their categories with levelPicks. A level begun
     // before that keeps the cards it was dealt (deal 1), and one from before there were
-    // pictures keeps its words (deal 2), until it's finished or restarted.
+    // pictures keeps its words (deal 2), until it's finished or restarted. The bigger
+    // library is deal 4; deals 1 to 3 come from the first 62 groups.
     const numbered = mode === 'challenge' || mode === 'zen';
     const build = (deal) => {
       state.deal = deal;
-      state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal >= 2 ? K.levelPicks(BANK.length, state.level) : null);
-      if (deal >= 3) K.addPictures(state.L, window.KINDRED_PICTURES, K.picturePlan(numbered ? 'level' : mode, mode === 'daily' ? state.day : state.level, state.tier), seed);
+      if (deal >= 4) state.L = K.buildLevel(LIBRARY, spec, seed, undefined, numbered ? K.libraryLevel(LIBRARY, window, state.level) : K.libraryPicks(LIBRARY, window, spec.cats, seed));
+      else state.L = K.buildLevel(BANK, spec, seed, undefined, numbered && deal >= 2 ? K.levelPicks(BANK.length, state.level) : null);
+      if (deal >= 3) K.addPictures(state.L, deal >= 4 ? window.KINDRED_PICTURE_LIBRARY : window.KINDRED_PICTURES, K.picturePlan(numbered ? 'level' : mode, mode === 'daily' ? state.day : state.level, state.tier), seed);
     };
     if (saved && mode !== 'daily' && saved.level !== state.level) saved = null;
-    build(!saved ? K.DEAL : saved.deal === 3 || saved.deal === 2 ? saved.deal : numbered ? 1 : 2);
+    build(!saved ? K.DEAL : [2, 3, 4].includes(saved.deal) ? saved.deal : numbered ? 1 : 2);
     const fits = saved && (mode !== 'daily' || saved.day === state.day) && S.validBoard(state.L, saved.s);
     if (!fits) { saved = null; if (state.deal !== K.DEAL) build(K.DEAL); }
     const extra = bank();
@@ -486,7 +488,9 @@
   const hintEl = $('hint');
   let hintTimer = 0;
   // Messages read as ordinary writing, not capitals.
-  const sentence = (text) => text.toLowerCase().replace(/(^|· )([a-z])/g, (_, before, letter) => before + letter.toUpperCase());
+  const SPELLED = Object.entries(window.KINDRED_SPELLING).map(([w, right]) => [new RegExp(`(^|[^a-z])${w}(?![a-z])`, 'gi'), right]);
+  const sentence = (text) => SPELLED.reduce((t, [find, right]) => t.replace(find, (_, before) => before + right),
+    text.toLowerCase().replace(/(^|· )([a-z])/g, (_, before, letter) => before + letter.toUpperCase()));
   function setHint(text, flash) {
     hintEl.textContent = sentence(text);
     hintEl.classList.toggle('flash', !!flash);
@@ -556,7 +560,8 @@
     return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
   }
   const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
-  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 17, dims.label);
+  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 12, dims.label, leastOneLine());
+  const leastOneLine = () => (isLarge() ? F.MIN_LABEL + 1 : F.ONE_LINE);
   const picture = (id, cls) => `<span class="${cls} pic"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#pic-${id}"/></svg></span>`;
   const face = (c, fit) => (c.picture ? picture(c.picture, 'w') : label(fit(), 'w'));
   // The lettering on a covered card, sized for the strip that sticks out. Only Peek shows a covered category.
@@ -617,7 +622,7 @@
       const cls = ['slot', 'open', !n && 'fresh', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
       const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
-        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? face(lastCard, () => F.fitWord(last, sw - 12, dims.label)) : ''}</span>${foot}</button>`;
+        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? face(lastCard, () => F.fitWord(last, sw - 12, dims.label, leastOneLine())) : ''}</span>${foot}</button>`;
     }).join('');
   }
 
@@ -1263,7 +1268,8 @@
   new ResizeObserver(() => render()).observe(stage);
   new ResizeObserver(() => { fx.resize(); fx.wake(); }).observe($('motes'));
   // Measure the words again once the real font has arrived.
-  if (document.fonts) document.fonts.ready.then(() => { F.forgetWidths(); render(); });
+  // Measure again once the card lettering itself is in: a stand-in font is wider and would break words.
+  if (document.fonts) document.fonts.load('600 16px "Cabin Condensed"').then(() => document.fonts.ready).then(() => { F.forgetWidths(); render(); }, () => {});
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { fx.wake(); return; }
     saveNow();

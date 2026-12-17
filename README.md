@@ -56,8 +56,9 @@ Plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
 | `shared.css` | Look shared with the sibling games: menu, settings, guide, theme scenery |
 | `style.css` | Kindred's cards and table |
 | `shared.js` | Daily dates, streaks and haptics, shared with the sibling games |
-| `words.js` | The word bank: 62 categories, 7 words each, and where long words may break |
-| `pictures.js` | The picture groups: 13 groups of 7, and which word categories each must not be dealt beside |
+| `words.js` | The first 62 categories, 7 words each, and where long words may break. Frozen: levels begun before the bigger library are dealt from it |
+| `library.js` | The library in use: those 62 with more words, plus 114 more categories; which ones never share a level; first and trickiest categories; special spellings |
+| `pictures.js` | The picture groups: 25 groups of 7, and what each must not be dealt beside |
 | `picture-art.js` | The drawings, from Microsoft's Fluent Emoji (MIT, see `licenses/`) |
 | `core.js` | Rules, deals, practice tiers and solver |
 | `rewards.js` | Stars, extras and streaks of perfect levels |
@@ -97,7 +98,19 @@ Levels are generated from the level number, so level 7 is always the same deal. 
 **Careful:** adding, removing or reordering words, or changing the generator, changes every deal, and people are part-way through them. The tests hold a fingerprint of levels 1 to 200 and fail if a deal moves. If you mean to change them, update the number in `tests/levels.test.mjs`.
 
 ## Adding words
-Edit `words.js`. Each word must appear only once in the whole bank, and should be 11 letters or fewer. Words of 7 letters or more also need an entry in `KINDRED_BREAKS`, below the list, saying where they may break on a narrow card. A name with `___` is a fill-in-the-blank category (`___ STONE`: MILE, KEY, CORNER). Words that *look* like they fit another category are good: that's the puzzle. Then run the tests.
+Add to `library.js`, not `words.js`. Each word must appear only once in the whole library, in capitals, 11 letters or fewer. Words of 7 letters or more also need an entry in the line breaks at the end of the file. A name with `___` is a fill-in-the-blank category (`___ STONE`: MILE, KEY, CORNER). Words that *look* like they fit another category are good: that's the puzzle. Words that really *do* fit another category are not: list the two in `CLASH` and they'll never share a level. Words that need a capital, accent or apostrophe go in `SPELLING`.
+
+This changes deals people are part-way through (see Careful, above). To avoid that, add a new `DEAL` number in `core.js` and keep dealing the old ones from the old lists, as `loadGame` in `game.js` does for deals 1 to 4:
+
+| Deal | Dealt from |
+|---|---|
+| 1 | `words.js`, each level on its own |
+| 2 | `words.js`, with categories resting between levels |
+| 3 | Deal 2 with the first 13 picture groups |
+| 4 | `library.js` and all 25 picture groups. Everyday categories come first, the trickiest after level 20 |
+
+## Lettering
+Card words are Cabin Condensed semibold, kept in `fonts/` so cards never fall back to a wider font. A long word shrinks to stay on one line, down to 11 px, before it breaks onto two. With Large text it breaks sooner and stays bigger.
 
 ## Picture groups
 `picturePlan` in `core.js` decides which deals get them: every other level from level 3, every other daily deck and every other practice deal. Deals with five or more categories get two groups, so a picture doesn't give its group away. `addPictures` swaps them into a finished deal, so every card keeps its place, the solution still works and par is the same. Saves remember whether their deal had pictures (`deal` 3), so a level begun before pictures keeps its words.
@@ -107,11 +120,12 @@ To add a group, edit `pictures.js` and put its drawings in `picture-art.js`. Thi
 ## Tests
 ```
 node tests/levels.test.mjs
+node tests/library.test.mjs
 node tests/progress.test.mjs
 node tests/looks.test.mjs
 node tests/move-home.test.mjs
 ```
-The first checks the word bank, that levels are still the same deals, that no category comes back within five levels, and that 200 levels, two years of daily decks and every practice tier can be won. The second covers stars, extras, streaks and old saves. The third checks contrast and category colors in every theme. The fourth checks that moving to the new address never loses progress.
+`library.test.mjs` checks the bigger library and its deals. `levels.test.mjs` checks the older ones: the word bank, that levels are still the same deals, that no category comes back within five levels, and that 200 levels, two years of daily decks and every practice tier can be won. `progress.test.mjs` covers stars, extras, streaks and old saves. `looks.test.mjs` checks contrast and category colors in every theme. `move-home.test.mjs` checks that moving to the new address never loses progress.
 
 ## Run locally
 ```

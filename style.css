@@ -41,6 +41,8 @@ h1 { letter-spacing: 0.22em; margin-right: -0.22em; }
 }
 
 /* ---------- Cards ---------- */
+/* Kept with the game, so cards never wait for it or fall back to a wider font. */
+@font-face { font-family: 'Cabin Condensed'; src: url('./fonts/CabinCondensed-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
 /* The words have a face of their own, chosen to be read small (layout.js measures it). */
 .kcard, .slot, .gathered { --card-font: 'Cabin Condensed', 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif; }
 .kcard .w, .slot .w, .band .name, .sealed .name, .kcard .foot, .gathered b, .gathered p { font-family: var(--card-font); font-variant-numeric: lining-nums; }
@@ -370,13 +372,13 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 .stage:not(.wide) ~ .tools #slotBtn { display: none; }
 /* A thin printed frame inside each word card. */
 .stage .kcard.word::after { display: none; }
-.stage .kcard.word.is-top::after { display: block; content: ''; position: absolute; inset: 4px; border-radius: calc(var(--round) - 4px); border: 1px solid color-mix(in srgb, var(--edge) 75%, transparent); pointer-events: none; }
+.stage .kcard.word.is-top::after { display: block; content: ''; position: absolute; inset: 3px; border-radius: calc(var(--round) - 3px); border: 1px solid color-mix(in srgb, var(--edge) 75%, transparent); pointer-events: none; }
 .stage .kcard.word .mark { display: none; }
 /* Category cards: card paper in a thick edge of the category's color. */
 .stage .kcard.cat:not(.mystery):not(.peeking), .stage .slot.open.fresh:not(.mystery) { border: 0; box-shadow: inset 0 0 0 4px var(--c), inset 0 0 0 5px color-mix(in srgb, var(--cl) 60%, transparent), 0 2px 0 var(--edge), 0 6px 12px -3px var(--shade) !important; }
 .stage .kcard.cat:not(.peeking) .band, .stage .slot.fresh .band { position: absolute; inset: 0; height: 100%; padding: 10px 4px 0; background: none; box-shadow: none; color: var(--face-ink); }
 .stage .kcard.cat.mystery:not(.peeking) .band, .stage .slot.fresh.mystery .band { background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(255, 246, 230, 0.10) 7px 9px), var(--c); color: var(--ci); }
-.corner { position: absolute; z-index: 1; left: 9px; top: 8px; font: 700 max(12.5px, calc(var(--cw) * 0.16))/1 var(--card-font); font-variant-numeric: lining-nums; }
+.corner { position: absolute; z-index: 1; left: 9px; top: 8px; font: 600 max(12.5px, calc(var(--cw) * 0.16))/1 var(--card-font); font-variant-numeric: lining-nums; }
 .mystery .corner { color: var(--ci); }
 .stage .kcard.cat .mark, .slot .mark { display: block; position: absolute; z-index: 1; right: 8px; top: 8px; width: 17px; height: 10px; margin: 0; background: var(--mark) center / contain no-repeat; }
 .slot:not(.fresh) .corner { position: static; order: 3; padding-bottom: 5px; }
@@ -400,3 +402,6 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 :root[data-theme='dark'] .pic svg { filter: drop-shadow(0 0 0.6px rgba(255, 246, 230, 0.95)) drop-shadow(0 0 0.6px rgba(255, 246, 230, 0.8)); }
 /* Opened up by Peek, a hidden category card only has room for its name. */
 .kcard.peeking :is(.corner, .mark) { display: none !important; }
+
+/* Card lettering is semibold: lighter, and a little narrower. layout.js measures this weight. */
+.kcard .w, .slot .w, .kcard .name, .slot .name { font-weight: 600; }

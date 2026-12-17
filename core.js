@@ -105,7 +105,8 @@
   // the first way (each level on its own) can be finished with its own cards.
   // (The seed was picked so the first levels open with plain, friendly categories.)
   // Deal 3 is deal 2 with picture groups added (see addPictures).
-  const DEAL = 3;
+  // Deal 4 uses the bigger library (library.js), chosen by libraryLevel.
+  const DEAL = 4;
   function levelPicks(bankSize, level) {
     let from = 0;
     for (let n = 1; n < level; n++) from += levelSpec(n).cats;
@@ -118,6 +119,45 @@
     }
     return picks;
   }
+
+  // ---------- Choosing from the bigger library (deal 4) ----------
+  // `lib` holds KINDRED_CLASH, KINDRED_FIRST and KINDRED_LATER. Two groups clash if
+  // a word in one could fairly go in the other, or if both are ___ groups.
+  const clashes = (lib, a, b) => (a.startsWith('___') && b.startsWith('___')) || (lib.KINDRED_CLASH[a] || []).includes(b) || (lib.KINDRED_CLASH[b] || []).includes(a);
+  // The first `count` of a line of groups that can share a level. Takes them out of the line.
+  function takeFitting(bank, lib, line, count, picks = []) {
+    for (let i = 0; i < line.length && picks.length < count;) {
+      const c = line[i];
+      if (picks.includes(c) || picks.some((p) => clashes(lib, bank[p].name, bank[c].name))) { i++; continue; }
+      picks.push(c);
+      line.splice(i, 1);
+    }
+    return picks;
+  }
+  // A numbered level. Like levelPicks, one shuffle of the whole library after another,
+  // but a group that clashes waits for the next level. The first time round,
+  // everyday groups come first and the trickiest last.
+  function libraryLevel(bank, lib, level) {
+    const all = bank.map((_, i) => i), half = Math.floor(bank.length / 2);
+    const among = (list) => all.filter((i) => list.includes(bank[i].name));
+    const first = among(lib.KINDRED_FIRST), later = among(lib.KINDRED_LATER);
+    let line = [], order = [], cycle = 0;
+    const more = () => {
+      const r = rng(hashString(`library:${cycle++}`));
+      order = order.length ? shuffle(order.slice(0, half), r).concat(shuffle(order.slice(half), r))
+        : shuffle(first.slice(), r).concat(shuffle(all.filter((i) => !first.includes(i) && !later.includes(i)), r), shuffle(later.slice(), r));
+      line.push(...order);
+    };
+    for (let n = 1; ; n++) {
+      const count = levelSpec(n).cats;
+      if (line.length < count) more();
+      const picks = takeFitting(bank, lib, line, count);
+      if (picks.length < count) { more(); takeFitting(bank, lib, line, count, picks); }
+      if (n === level) return picks;
+    }
+  }
+  // A daily or practice deal: any groups that can share a table.
+  const libraryPicks = (bank, lib, count, seed) => takeFitting(bank, lib, shuffle(bank.map((_, i) => i), rng(hashString('library deal:' + seed))), count);
 
   // Deal a level. Returns { cats, cards, state }. Tries seeds until the
   // solver can finish the deal, so every level can be won. `chosen`: the
@@ -187,7 +227,7 @@
     const order = shuffle(L.cats.map((_, i) => i), r);
     const due = Array.from({ length: plan.count }, (_, k) => (plan.from + k) % n);
     const wordsWithout = (swap) => L.cats.filter((_, i) => !swap.includes(i)).map((c) => c.name);
-    const suits = (g, words) => !groups[g].avoid.some((name) => words.includes(name));
+    const suits = (g, names) => !groups[g].avoid.some((name) => names.includes(name)) && !groups.some((x) => names.includes(x.name) && x.avoid.includes(groups[g].name));
     // Take out the word categories the groups would be confused with, if that does it.
     const choices = plan.count === 1 ? order.map((i) => [i]) : order.flatMap((i, x) => order.slice(x + 1).map((j) => [i, j]));
     const swap = choices.find((c) => due.every((g) => suits(g, wordsWithout(c)))) || choices[0];
@@ -199,6 +239,7 @@
       if (!suits(i, words)) continue; // nothing suits: the words stay
       used.add(i);
       const g = groups[i];
+      words.push(g.name); // picture groups can clash with each other too
       const cat = L.cats[ci], ids = shuffle(Object.keys(g.pictures), r).slice(0, L.need[ci]);
       if (ids.length < L.need[ci]) continue;
       Object.assign(cat, { name: g.name, words: ids.map((id) => g.pictures[id]), pictures: ids });
@@ -393,7 +434,7 @@
     return { ok, moves: ok ? path.slice() : [], proved: !ok && nodes <= limit, nodes };
   }
 
-  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, picturePlan, addPictures, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
+  const api = { PALETTE, MYSTERY_AT, TIERS, practiceSpec, dailySeed, practiceSeed, rng, shuffle, hashString, levelSpec, dailySpec, DEAL, levelPicks, libraryLevel, libraryPicks, clashes, picturePlan, addPictures, buildLevel, clone, topRun, sourceIds, placeError, applyMove, draw, isWon, usefulMoves, solve };
   root.KindredCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
