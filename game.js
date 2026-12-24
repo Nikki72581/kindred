@@ -959,11 +959,12 @@
       const days = Kit.completedDates([...completedDays(), state.day]);
       store.set('daily.v1.completed', days);
       keepBest('daily.v1.stars', state.day);
+      if (window.Cozy) window.Cozy.levelDone(0, { mode: 'daily' });
       streakDays = Kit.dailyStats(days).current;
     } else {
       S.keepBest(store, run(), state.level);
       store.set(run() + 'level', state.level + 1);
-      if (window.Cozy) window.Cozy.levelDone(state.level, { mode: state.mode });
+      if (window.Cozy) window.Cozy.levelDone(state.level, { mode: state.mode, tier: state.tier });
       if (hasRewards()) {
         keepBest(run() + 'stars', state.level);
         result = R.finish(bank(), stars, { peeks: state.peekLeft - PEEKS, undos: state.undoLeft - UNDOS });
