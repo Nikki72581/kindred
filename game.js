@@ -959,7 +959,8 @@
       const days = Kit.completedDates([...completedDays(), state.day]);
       store.set('daily.v1.completed', days);
       keepBest('daily.v1.stars', state.day);
-      if (window.Cozy) window.Cozy.levelDone(0, { mode: 'daily' });
+      // For the app's daily leaderboard: fewest is best, and a miss counts as a move. Not ranked with a hint.
+      if (window.Cozy) window.Cozy.levelDone(0, { mode: 'daily', day: state.day, score: state.hinted ? null : state.moves + state.misses });
       streakDays = Kit.dailyStats(days).current;
     } else {
       S.keepBest(store, run(), state.level);
