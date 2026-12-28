@@ -49,7 +49,7 @@
       },
     },
     {
-      id: 'garden', name: 'Garden', description: 'Pressed leaves on soft green', radius: 12,
+      id: 'garden', name: 'Garden', description: 'Pressed flowers on a felt table', radius: 12,
       pieces: ['petal', 'leaf', 'daisy'], petals: tones('#f2a2b4 #8fb26a #fffaf0 #c98ad6 #a9c787 #f0c24f'),
       light: {
         face: ['#fffffa', '#f5f8e9'], line: '#bccb9f', edge: '#a9bd88', ink: '#2b3623', mark: '#7ea85d',
@@ -58,7 +58,7 @@
         tones: tones('#90bd5f #f0bd45 #b58cda #d4533d #31593a #7db1dc #ee95b4 #96633a'),
       },
       dark: {
-        face: ['#3a4a34', '#2f3c2a'], line: '#5c7352', edge: '#131a11', ink: '#eaf2de', mark: '#7fa463',
+        face: ['#44543d', '#374531'], line: '#6b8360', edge: '#131a11', ink: '#eaf2de', mark: '#7fa463',
         slot: 'rgba(0,0,0,.18)', slotLine: '#73896a', mat: 'rgba(0,0,0,.20)', mystery: '#0f140d', shade: 'rgba(0,0,0,.5)',
         back: ['#2f4530', '#3c5839', '#7aa05f', '#5c8a52', '#c27f92', '#c9a044', '#5b7a52'],
         tones: tones('#8bb55e #e0b046 #ab85cd #cb553f #3f7049 #74a5cf #dd87a5 #9c6c44'),

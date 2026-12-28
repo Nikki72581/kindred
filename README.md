@@ -36,6 +36,8 @@ Classic Paper, Garden, Candy Shop, Woodland Cabin, Winter Frost, Zen Stone and N
 
 To restyle one, change its colors in `looks.js`, its card back or shapes in `art.js`, or its scenery at the end of `shared.css`. Then run the tests: they check that words and bands stay readable and that no two category colors look alike.
 
+**Finished artwork (the 2.0 graphics):** Garden is made from pictures so far: a card back of pressed flowers and leaves, cotton paper faces, and a felt table in an oak tray. They're in `assets/`, the scripts that make them are in `docs/art/`, and the last part of `style.css` puts them on the table. The words, category colors and card sizes haven't changed. `art.js` still draws a back for every theme, which shows until the picture has loaded.
+
 **Menu:** the game opens on a title screen. The pause button or Esc opens it during play. Switching away from the app pauses it. Cmd/Ctrl+Z undoes, H gives a hint, and the cards work with Tab and Enter.
 
 **Settings:** Theme, Appearance (Auto / Light / Dark), Text size, Category colors (Match theme / High contrast, for colorblind players), Move count (show your moves and par while you play), Sound, Haptics, Ambient effects. Reduce Motion on the device turns off all decoration.
