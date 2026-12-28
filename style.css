@@ -198,15 +198,16 @@ label[data-haptic-tick] { z-index: 70; }
 :root[data-look='garden'] .stage .kcard.word::after { border: 1px solid color-mix(in srgb, var(--face-line) 45%, transparent); }
 :root[data-look='winter'] .stage .kcard.word::after { box-shadow: inset 0 0 9px color-mix(in srgb, var(--face-line) 60%, transparent); }
 
-/* ---------- Theme picker: this game's cards in miniature ---------- */
-.look-preview { height: 84px; background: var(--prev-art, none), linear-gradient(180deg, var(--prev-top), var(--prev-bottom)); }
+/* ---------- Theme picker: this game's cards in miniature, on the theme's own table (--tray and --cloth, under Finished artwork) ---------- */
+.look-preview { height: 84px; border-radius: 9px; }
+.look-preview::before { content: ''; position: absolute; inset: 0; border: 5px solid transparent; border-image: var(--tray) 48 / 5px stretch; border-radius: 9px; background: var(--cloth), linear-gradient(180deg, var(--cloth-a), var(--cloth-b)); background-blend-mode: multiply; background-clip: border-box; box-shadow: inset 0 4px 7px -2px rgba(var(--press), 0.42); }
 .mini { position: absolute; inset: 0; --ch: 62px; }
-.mini .kcard { width: 43px; height: 58px; top: 13px; left: 50%; border-radius: min(var(--round), 8px); cursor: inherit; translate: none; font-style: normal; }
+.mini .kcard { width: 42px; height: 57px; top: 13px; left: 50%; border-radius: min(var(--round), 8px); cursor: inherit; translate: none; font-style: normal; }
 .mini .kcard.down::before { border-radius: min(var(--round), 6px); }
-.mini .kcard:nth-child(1) { transform: translateX(-61px) rotate(-9deg); }
-.mini .kcard:nth-child(2) { transform: translateX(-35px) rotate(-3deg); }
-.mini .kcard:nth-child(3) { transform: translateX(-9px) rotate(3deg); }
-.mini .kcard:nth-child(4) { transform: translateX(17px) rotate(9deg); }
+.mini .kcard:nth-child(1) { transform: translateX(-59px) rotate(-7deg); }
+.mini .kcard:nth-child(2) { transform: translateX(-21px) rotate(-2deg); }
+.mini .kcard:nth-child(3) { transform: translateX(-3px) rotate(3deg); }
+.mini .kcard:nth-child(4) { transform: translateX(16px) rotate(8deg); }
 .mini .w { font-size: 11px; letter-spacing: 0.04em; }
 .mini .band { height: 100% !important; }
 .mini .mark { width: 22px; height: 10px; }
@@ -415,25 +416,27 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 /* game.js sets data-art on <html> for a theme that has it. Each theme gives:
    --tray the frame round the table, --cloth what lines it, --cloth-a/b its color, --press the color of its shadows,
    --well/--well-line a place for a card (--well-cloth if it's lined differently), --lit the light on a well's lower lip, --hint-glow a hint's color, --sheet what the faces are made of if not paper. */
-:root[data-look='classic'] { --tray: url('assets/classic/frame-light.webp'); --cloth: url('assets/shared/paper.webp') 0 0 / 190px; --cloth-a: #ebdfc9; --cloth-b: #e3d5bb; --press: 84, 60, 28; --well: #ded0b5; --well-line: #cdbb9a; --lit: rgba(255, 255, 255, 0.75); --hint-glow: #d98a1f; }
-:root[data-theme='dark'][data-look='classic'] { --tray: url('assets/classic/frame-dark.webp'); --cloth-a: #223b4a; --cloth-b: #1b303e; --press: 0, 0, 0; --well: #1a2d3a; --well-line: #2f4a59; --lit: rgba(190, 220, 230, 0.12); --hint-glow: #f0b85a; }
-:root[data-look='garden'] { --tray: url('assets/garden/frame-light.webp'); --cloth: url('assets/garden/felt.webp') 0 0 / 160px; --cloth-a: #97b173; --cloth-b: #83a05f; --press: 28, 40, 14; --well: #b9cb9a; --well-line: #97b078; --lit: rgba(255, 255, 240, 0.35); --hint-glow: #f2b705; }
-:root[data-theme='dark'][data-look='garden'] { --tray: url('assets/garden/frame-dark.webp'); --cloth-a: #29452f; --cloth-b: #1f3726; --press: 0, 0, 0; --well: #1c3323; --well-line: #23402b; --lit: rgba(200, 230, 190, 0.10); --hint-glow: #ffd257; }
+:root[data-look='classic'], .look-classic { --tray: url('assets/classic/frame-light.webp'); --cloth: url('assets/shared/paper.webp') 0 0 / 190px; --cloth-a: #ebdfc9; --cloth-b: #e3d5bb; --press: 84, 60, 28; --well: #ded0b5; --well-line: #cdbb9a; --lit: rgba(255, 255, 255, 0.75); --hint-glow: #d98a1f; }
+:root[data-theme='dark'][data-look='classic'], :root[data-theme='dark'] .look-classic { --tray: url('assets/classic/frame-dark.webp'); --cloth-a: #223b4a; --cloth-b: #1b303e; --press: 0, 0, 0; --well: #1a2d3a; --well-line: #2f4a59; --lit: rgba(190, 220, 230, 0.12); --hint-glow: #f0b85a; }
+:root[data-look='garden'], .look-garden { --tray: url('assets/garden/frame-light.webp'); --cloth: url('assets/garden/felt.webp') 0 0 / 160px; --cloth-a: #97b173; --cloth-b: #83a05f; --press: 28, 40, 14; --well: #b9cb9a; --well-line: #97b078; --lit: rgba(255, 255, 240, 0.35); --hint-glow: #f2b705; }
+:root[data-theme='dark'][data-look='garden'], :root[data-theme='dark'] .look-garden { --tray: url('assets/garden/frame-dark.webp'); --cloth-a: #29452f; --cloth-b: #1f3726; --press: 0, 0, 0; --well: #1c3323; --well-line: #23402b; --lit: rgba(200, 230, 190, 0.10); --hint-glow: #ffd257; }
 
-:root[data-look='cabin'] { --tray: url('assets/cabin/frame-light.webp'); --cloth: url('assets/cabin/boards.webp') 0 0 / 300px; --well-cloth: url('assets/cabin/boards.webp') 0 -6px / 600px; --cloth-a: #e0bd8e; --cloth-b: #d4ad7b; --press: 74, 40, 14; --well: #c79c69; --well-line: #b0834f; --lit: rgba(255, 244, 220, 0.5); --hint-glow: #e0690f; }
-:root[data-theme='dark'][data-look='cabin'] { --tray: url('assets/cabin/frame-dark.webp'); --cloth-a: #5a3a26; --cloth-b: #4a2f1e; --press: 0, 0, 0; --well: #3a2417; --well-line: #6a4830; --lit: rgba(255, 220, 180, 0.12); --hint-glow: #ffc05a; }
+:root[data-look='cabin'], .look-cabin { --tray: url('assets/cabin/frame-light.webp'); --cloth: url('assets/cabin/boards.webp') 0 0 / 300px; --well-cloth: url('assets/cabin/boards.webp') 0 -6px / 600px; --cloth-a: #e0bd8e; --cloth-b: #d4ad7b; --press: 74, 40, 14; --well: #c79c69; --well-line: #b0834f; --lit: rgba(255, 244, 220, 0.5); --hint-glow: #e0690f; }
+:root[data-theme='dark'][data-look='cabin'], :root[data-theme='dark'] .look-cabin { --tray: url('assets/cabin/frame-dark.webp'); --cloth-a: #5a3a26; --cloth-b: #4a2f1e; --press: 0, 0, 0; --well: #3a2417; --well-line: #6a4830; --lit: rgba(255, 220, 180, 0.12); --hint-glow: #ffc05a; }
 
-:root[data-look='winter'] { --tray: url('assets/winter/frame-light.webp'); --cloth: url('assets/winter/pond.webp') 0 0 / 400px; --cloth-a: #a9cfe3; --cloth-b: #8fbdd6; --press: 28, 74, 104; --well: #9cc4d9; --well-line: #80adc5; --lit: rgba(255, 255, 255, 0.7); --hint-glow: #7a4fd0; }
-:root[data-theme='dark'][data-look='winter'] { --tray: url('assets/winter/frame-dark.webp'); --cloth-a: #274a61; --cloth-b: #1c3a4e; --press: 0, 8, 16; --well: #1a3445; --well-line: #3a5f76; --lit: rgba(180, 220, 240, 0.14); --hint-glow: #ffd27a; }
+:root[data-look='winter'], .look-winter { --tray: url('assets/winter/frame-light.webp'); --cloth: url('assets/winter/pond.webp') 0 0 / 400px; --cloth-a: #a9cfe3; --cloth-b: #8fbdd6; --press: 28, 74, 104; --well: #9cc4d9; --well-line: #80adc5; --lit: rgba(255, 255, 255, 0.7); --hint-glow: #7a4fd0; }
+:root[data-theme='dark'][data-look='winter'], :root[data-theme='dark'] .look-winter { --tray: url('assets/winter/frame-dark.webp'); --cloth-a: #274a61; --cloth-b: #1c3a4e; --press: 0, 8, 16; --well: #1a3445; --well-line: #3a5f76; --lit: rgba(180, 220, 240, 0.14); --hint-glow: #ffd27a; }
 
-:root[data-look='candy'] { --tray: url('assets/candy/frame-light.webp'); --cloth: url('assets/candy/icing.webp') 0 0 / 420px; --cloth-a: #d8c8f0; --cloth-b: #cbb9e8; --press: 84, 48, 120; --well: #c9b8e6; --well-line: #b09bd6; --lit: rgba(255, 255, 255, 0.6); --hint-glow: #e0357a; }
-:root[data-theme='dark'][data-look='candy'] { --tray: url('assets/candy/frame-dark.webp'); --cloth-a: #3f3568; --cloth-b: #342b5a; --press: 6, 2, 20; --well: #2b2450; --well-line: #5a4c8c; --lit: rgba(220, 200, 255, 0.14); --hint-glow: #ffd27a; }
+:root[data-look='candy'], .look-candy { --tray: url('assets/candy/frame-light.webp'); --cloth: url('assets/candy/icing.webp') 0 0 / 420px; --cloth-a: #d8c8f0; --cloth-b: #cbb9e8; --press: 84, 48, 120; --well: #c9b8e6; --well-line: #b09bd6; --lit: rgba(255, 255, 255, 0.6); --hint-glow: #e0357a; }
+:root[data-theme='dark'][data-look='candy'], :root[data-theme='dark'] .look-candy { --tray: url('assets/candy/frame-dark.webp'); --cloth-a: #3f3568; --cloth-b: #342b5a; --press: 6, 2, 20; --well: #2b2450; --well-line: #5a4c8c; --lit: rgba(220, 200, 255, 0.14); --hint-glow: #ffd27a; }
 
-:root[data-look='zen'] { --tray: url('assets/zen/frame-light.webp'); --cloth: url('assets/zen/rake.webp') 0 0 / 260px; --well-cloth: url('assets/zen/sand.webp') 0 0 / 128px; --cloth-a: #e2d0b0; --cloth-b: #d9c5a2; --press: 74, 56, 30; --well: #cdb993; --well-line: #b9a47c; --lit: rgba(255, 250, 235, 0.6); --hint-glow: #dd6f12; }
-:root[data-theme='dark'][data-look='zen'] { --tray: url('assets/zen/frame-dark.webp'); --cloth-a: #4a453b; --cloth-b: #3f3b32; --press: 0, 0, 0; --well: #2f2c26; --well-line: #5c574a; --lit: rgba(240, 230, 205, 0.12); --hint-glow: #f0b45a; }
+:root[data-look='zen'], .look-zen { --tray: url('assets/zen/frame-light.webp'); --cloth: url('assets/zen/rake.webp') 0 0 / 260px; --well-cloth: url('assets/zen/sand.webp') 0 0 / 128px; --cloth-a: #e2d0b0; --cloth-b: #d9c5a2; --press: 74, 56, 30; --well: #cdb993; --well-line: #b9a47c; --lit: rgba(255, 250, 235, 0.6); --hint-glow: #dd6f12; }
+:root[data-theme='dark'][data-look='zen'], :root[data-theme='dark'] .look-zen { --tray: url('assets/zen/frame-dark.webp'); --cloth-a: #4a453b; --cloth-b: #3f3b32; --press: 0, 0, 0; --well: #2f2c26; --well-line: #5c574a; --lit: rgba(240, 230, 205, 0.12); --hint-glow: #f0b45a; }
 
-:root[data-look='neon'] { --tray: url('assets/neon/frame-light.webp'); --cloth: url('assets/neon/glass.webp') 50% 0 / 96px; --well-cloth: linear-gradient(118deg, #fff 0 34%, #d5cfee 34.5% 52%, #fff 52.5%); --cloth-a: #30255f; --cloth-b: #241b4a; --press: 4, 2, 16; --well: #2a2054; --well-line: #6f5bc4; --lit: rgba(190, 170, 255, 0.25); --hint-glow: #ffd257; --sheet: linear-gradient(118deg, #fff 0 30%, #dcd6f2 30.5% 46%, #fff 46.5%); }
-:root[data-theme='dark'][data-look='neon'] { --tray: url('assets/neon/frame-dark.webp'); --cloth-a: #1d1640; --cloth-b: #150f30; --well: #181234; --well-line: #54449c; }
+:root[data-look='neon'], .look-neon { --tray: url('assets/neon/frame-light.webp'); --cloth: url('assets/neon/glass.webp') 50% 0 / 96px; --well-cloth: linear-gradient(118deg, #fff 0 34%, #d5cfee 34.5% 52%, #fff 52.5%); --cloth-a: #30255f; --cloth-b: #241b4a; --press: 4, 2, 16; --well: #2a2054; --well-line: #6f5bc4; --lit: rgba(190, 170, 255, 0.25); --hint-glow: #ffd257; --sheet: linear-gradient(118deg, #fff 0 30%, #dcd6f2 30.5% 46%, #fff 46.5%); }
+:root[data-theme='dark'][data-look='neon'], :root[data-theme='dark'] .look-neon { --tray: url('assets/neon/frame-dark.webp'); --cloth-a: #1d1640; --cloth-b: #150f30; --well: #181234; --well-line: #54449c; }
+
+.look-preview:not(.look-neon) { --sheet: url('assets/shared/paper.webp') 0 0 / 150px; }
 
 :root[data-art] .cols::before {
   z-index: -1; inset: -10px -11px -6px; border: 7px solid transparent; border-image: var(--tray) 48 / 7px stretch; border-radius: 12px;
@@ -451,7 +454,7 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 /* A hint has to stand out from the table. */
 :root[data-art] .stage .hinted { --celebrate: var(--hint-glow); }
 /* Cotton paper on every face, or --sheet. */
-:root[data-art] .stage .kcard:not(.down):not(.peeking):not(.away), :root[data-art] .stage .slot.open {
+:root[data-art] .stage .kcard:not(.down):not(.peeking):not(.away), :root[data-art] .stage .slot.open, .mini .kcard.word {
   background: var(--sheet, url('assets/shared/paper.webp') 0 0 / 150px), linear-gradient(155deg, var(--face-a), var(--face-b)); background-blend-mode: multiply;
 }
 
