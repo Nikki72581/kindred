@@ -49,7 +49,7 @@
       },
     },
     {
-      id: 'garden', name: 'Garden', description: 'Ivy wreaths on a felt table', radius: 12,
+      id: 'garden', name: 'Garden', description: 'Pressed flowers on a felt table', radius: 12,
       pieces: ['petal', 'leaf', 'daisy'], petals: tones('#f2a2b4 #8fb26a #fffaf0 #c98ad6 #a9c787 #f0c24f'),
       light: {
         face: ['#fffffa', '#f5f8e9'], line: '#bccb9f', edge: '#a9bd88', ink: '#2b3623', mark: '#7ea85d',
