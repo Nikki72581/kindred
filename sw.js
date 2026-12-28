@@ -10,17 +10,18 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=23', '/shared.css?v=23', '/style.css?v=23',
-  '/shared.js?v=23', '/words.js?v=23', '/library.js?v=23', '/pictures.js?v=23', '/picture-art.js?v=23', '/core.js?v=23', '/rewards.js?v=23', '/saves.js?v=23', '/looks.js?v=23',
-  '/art.js?v=23', '/layout.js?v=23', '/fx.js?v=23', '/sound.js?v=23', '/game.js?v=23', '/more-games.js?v=23', '/more-games.css?v=23', '/pwa.js?v=23',
+  '/', '/index.html', '/move-home.js?v=24', '/shared.css?v=24', '/style.css?v=24',
+  '/shared.js?v=24', '/words.js?v=24', '/library.js?v=24', '/pictures.js?v=24', '/picture-art.js?v=24', '/core.js?v=24', '/rewards.js?v=24', '/saves.js?v=24', '/looks.js?v=24',
+  '/art.js?v=24', '/layout.js?v=24', '/fx.js?v=24', '/sound.js?v=24', '/game.js?v=24', '/more-games.js?v=24', '/more-games.css?v=24', '/pwa.js?v=24',
   '/fonts/ManropeVariable.ttf', '/fonts/CabinCondensed-SemiBold.woff2', '/manifest.webmanifest', '/favicon.svg',
   '/assets/classic/back-light.webp', '/assets/classic/back-dark.webp', '/assets/classic/frame-light.webp', '/assets/classic/frame-dark.webp', '/assets/classic/flower-1.webp', '/assets/classic/flower-2.webp', '/assets/classic/flower-3.webp',
   '/assets/cabin/back-light.webp', '/assets/cabin/back-dark.webp', '/assets/cabin/frame-light.webp', '/assets/cabin/frame-dark.webp', '/assets/cabin/boards.webp', '/assets/cabin/leaf-1.webp', '/assets/cabin/leaf-2.webp', '/assets/cabin/leaf-3.webp', '/assets/cabin/maple-shadow.webp',
   '/assets/garden/back-light.webp', '/assets/garden/back-dark.webp', '/assets/garden/frame-light.webp', '/assets/garden/frame-dark.webp', '/assets/garden/felt.webp', '/assets/shared/paper.webp',
   '/assets/garden/shade-left.webp', '/assets/garden/shade-right.webp', '/assets/garden/daisy.webp', '/assets/garden/daisy-2.webp', '/assets/garden/leaf.webp', '/assets/garden/vine-low.webp',
+  '/assets/candy/back-dark.webp', '/assets/candy/back-light.webp', '/assets/candy/frame-dark.webp', '/assets/candy/frame-light.webp', '/assets/candy/icing.webp', '/assets/candy/sprinkle-1.webp', '/assets/candy/sprinkle-2.webp', '/assets/candy/sprinkle-3.webp', '/assets/candy/sweet.webp', '/assets/candy/swirl.webp', '/assets/candy/treats.webp',
   '/assets/winter/back-dark.webp', '/assets/winter/back-light.webp', '/assets/winter/drift-light.webp', '/assets/winter/drift-dark.webp', '/assets/winter/flake-1.webp', '/assets/winter/flake-2.webp', '/assets/winter/flake-3.webp', '/assets/winter/frame-dark.webp', '/assets/winter/frame-light.webp', '/assets/winter/pond.webp', '/assets/winter/snowflakes.webp',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
   '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg', '/icons/games/spheresweeper.svg',
