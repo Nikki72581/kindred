@@ -100,6 +100,7 @@
   // Each lists its pictures for the celebration's shapes; a shape with several takes turns by color.
   const FINISHED = {
     classic: { flower: ['flower-1', 'flower-2', 'flower-3'] },
+    cabin: { maple: ['leaf-1', 'leaf-2'], leaf: ['leaf-3'] },
     garden: { petal: ['daisy-2'], leaf: ['leaf'], daisy: ['daisy'] },
   };
   const finished = (look) => look.id in FINISHED;

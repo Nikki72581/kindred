@@ -10,14 +10,15 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v21';
+const VERSION = 'v22';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=21', '/shared.css?v=21', '/style.css?v=21',
-  '/shared.js?v=21', '/words.js?v=21', '/library.js?v=21', '/pictures.js?v=21', '/picture-art.js?v=21', '/core.js?v=21', '/rewards.js?v=21', '/saves.js?v=21', '/looks.js?v=21',
-  '/art.js?v=21', '/layout.js?v=21', '/fx.js?v=21', '/sound.js?v=21', '/game.js?v=21', '/more-games.js?v=21', '/more-games.css?v=21', '/pwa.js?v=21',
+  '/', '/index.html', '/move-home.js?v=22', '/shared.css?v=22', '/style.css?v=22',
+  '/shared.js?v=22', '/words.js?v=22', '/library.js?v=22', '/pictures.js?v=22', '/picture-art.js?v=22', '/core.js?v=22', '/rewards.js?v=22', '/saves.js?v=22', '/looks.js?v=22',
+  '/art.js?v=22', '/layout.js?v=22', '/fx.js?v=22', '/sound.js?v=22', '/game.js?v=22', '/more-games.js?v=22', '/more-games.css?v=22', '/pwa.js?v=22',
   '/fonts/ManropeVariable.ttf', '/fonts/CabinCondensed-SemiBold.woff2', '/manifest.webmanifest', '/favicon.svg',
   '/assets/classic/back-light.webp', '/assets/classic/back-dark.webp', '/assets/classic/frame-light.webp', '/assets/classic/frame-dark.webp', '/assets/classic/flower-1.webp', '/assets/classic/flower-2.webp', '/assets/classic/flower-3.webp',
+  '/assets/cabin/back-light.webp', '/assets/cabin/back-dark.webp', '/assets/cabin/frame-light.webp', '/assets/cabin/frame-dark.webp', '/assets/cabin/boards.webp', '/assets/cabin/leaf-1.webp', '/assets/cabin/leaf-2.webp', '/assets/cabin/leaf-3.webp', '/assets/cabin/maple-shadow.webp',
   '/assets/garden/back-light.webp', '/assets/garden/back-dark.webp', '/assets/garden/frame-light.webp', '/assets/garden/frame-dark.webp', '/assets/garden/felt.webp', '/assets/shared/paper.webp',
   '/assets/garden/shade-left.webp', '/assets/garden/shade-right.webp', '/assets/garden/daisy.webp', '/assets/garden/daisy-2.webp', '/assets/garden/leaf.webp', '/assets/garden/vine-low.webp',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',

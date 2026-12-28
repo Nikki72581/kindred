@@ -414,11 +414,14 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 /* ---------- Finished artwork: the table and cards are pictures (docs/art) ---------- */
 /* game.js sets data-art on <html> for a theme that has it. Each theme gives:
    --tray the frame round the table, --cloth what lines it, --cloth-a/b its color, --press the color of its shadows,
-   --well/--well-line a place for a card, --lit the light on a well's lower lip, --hint-glow a hint's color. */
+   --well/--well-line a place for a card (--well-cloth if it's lined differently), --lit the light on a well's lower lip, --hint-glow a hint's color. */
 :root[data-look='classic'] { --tray: url('assets/classic/frame-light.webp'); --cloth: url('assets/shared/paper.webp') 0 0 / 190px; --cloth-a: #ebdfc9; --cloth-b: #e3d5bb; --press: 84, 60, 28; --well: #ded0b5; --well-line: #cdbb9a; --lit: rgba(255, 255, 255, 0.75); --hint-glow: #d98a1f; }
 :root[data-theme='dark'][data-look='classic'] { --tray: url('assets/classic/frame-dark.webp'); --cloth-a: #223b4a; --cloth-b: #1b303e; --press: 0, 0, 0; --well: #1a2d3a; --well-line: #2f4a59; --lit: rgba(190, 220, 230, 0.12); --hint-glow: #f0b85a; }
 :root[data-look='garden'] { --tray: url('assets/garden/frame-light.webp'); --cloth: url('assets/garden/felt.webp') 0 0 / 160px; --cloth-a: #97b173; --cloth-b: #83a05f; --press: 28, 40, 14; --well: #b9cb9a; --well-line: #97b078; --lit: rgba(255, 255, 240, 0.35); --hint-glow: #f2b705; }
 :root[data-theme='dark'][data-look='garden'] { --tray: url('assets/garden/frame-dark.webp'); --cloth-a: #29452f; --cloth-b: #1f3726; --press: 0, 0, 0; --well: #1c3323; --well-line: #23402b; --lit: rgba(200, 230, 190, 0.10); --hint-glow: #ffd257; }
+
+:root[data-look='cabin'] { --tray: url('assets/cabin/frame-light.webp'); --cloth: url('assets/cabin/boards.webp') 0 0 / 300px; --well-cloth: url('assets/cabin/boards.webp') 0 -6px / 600px; --cloth-a: #e0bd8e; --cloth-b: #d4ad7b; --press: 74, 40, 14; --well: #c79c69; --well-line: #b0834f; --lit: rgba(255, 244, 220, 0.5); --hint-glow: #e0690f; }
+:root[data-theme='dark'][data-look='cabin'] { --tray: url('assets/cabin/frame-dark.webp'); --cloth-a: #5a3a26; --cloth-b: #4a2f1e; --press: 0, 0, 0; --well: #3a2417; --well-line: #6a4830; --lit: rgba(255, 220, 180, 0.12); --hint-glow: #ffc05a; }
 
 :root[data-art] .cols::before {
   z-index: -1; inset: -10px -11px -6px; border: 7px solid transparent; border-image: var(--tray) 48 / 7px stretch; border-radius: 12px;
@@ -428,7 +431,7 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 /* Places for cards, pressed into the table. */
 :root[data-art] .stage :is(.slot.empty, .slot.locked, .col-empty, .pile.empty), :root[data-art] .stage .waste::before {
   border: 1px solid var(--well-line); opacity: 1;
-  background: var(--cloth), linear-gradient(var(--well), var(--well)); background-blend-mode: multiply;
+  background: var(--well-cloth, var(--cloth)), linear-gradient(var(--well), var(--well)); background-blend-mode: multiply;
   box-shadow: inset 0 3px 6px -1px rgba(var(--press), 0.42), 0 1px 0 var(--lit);
 }
 :root[data-art] .stage .slot.locked { opacity: 0.8; overflow: visible; }
@@ -439,6 +442,11 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 :root[data-art] .stage .kcard:not(.down):not(.peeking):not(.away), :root[data-art] .stage .slot.open {
   background: url('assets/shared/paper.webp') 0 0 / 150px, linear-gradient(155deg, var(--face-a), var(--face-b)); background-blend-mode: multiply;
 }
+
+/* Cabin: the maple's shadow falls on the wall, behind the table. */
+:root[data-look='cabin'] .card::before, :root[data-look='cabin'] .card::after { z-index: -2; }
+/* Its places are wood, so what's on them needs full ink. */
+:root[data-look='cabin'] .stage :is(.slot.empty, .slot.locked) { color: var(--ink); }
 
 /* Garden: ivy at the tray's corner. */
 :root[data-look='garden'] .cols::after {
