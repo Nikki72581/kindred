@@ -103,6 +103,7 @@
     candy: { sprinkle: ['sprinkle-1', 'sprinkle-2', 'sprinkle-3'], sweet: ['sweet', 'swirl'] },
     cabin: { maple: ['leaf-1', 'leaf-2'], leaf: ['leaf-3'] },
     garden: { petal: ['daisy-2'], leaf: ['leaf'], daisy: ['daisy'] },
+    neon: { star: ['star-1', 'star-2', 'star-3'] },
     winter: { snow: ['flake-1', 'flake-2', 'flake-3'] },
     zen: { lotus: ['lotus-1', 'lotus-2', 'lotus-3'] },
   };
