@@ -10,12 +10,12 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v28';
+const VERSION = 'v29';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=28', '/shared.css?v=28', '/style.css?v=28',
-  '/shared.js?v=28', '/words.js?v=28', '/library.js?v=28', '/pictures.js?v=28', '/picture-art.js?v=28', '/core.js?v=28', '/rewards.js?v=28', '/saves.js?v=28', '/looks.js?v=28',
-  '/art.js?v=28', '/layout.js?v=28', '/fx.js?v=28', '/sound.js?v=28', '/game.js?v=28', '/menu.js?v=28', '/menu.css?v=28', '/more-games.js?v=28', '/more-games.css?v=28', '/pwa.js?v=28',
+  '/', '/index.html', '/move-home.js?v=29', '/shared.css?v=29', '/style.css?v=29',
+  '/shared.js?v=29', '/words.js?v=29', '/library.js?v=29', '/pictures.js?v=29', '/picture-art.js?v=29', '/core.js?v=29', '/rewards.js?v=29', '/saves.js?v=29', '/looks.js?v=29',
+  '/art.js?v=29', '/layout.js?v=29', '/fx.js?v=29', '/sound.js?v=29', '/game.js?v=29', '/menu.js?v=29', '/menu.css?v=29', '/more-games.js?v=29', '/more-games.css?v=29', '/pwa.js?v=29',
   '/fonts/ManropeVariable.ttf', '/fonts/CabinCondensed-SemiBold.woff2', '/manifest.webmanifest', '/favicon.svg',
   '/assets/classic/back-light.webp', '/assets/classic/back-dark.webp', '/assets/classic/frame-light.webp', '/assets/classic/frame-dark.webp', '/assets/classic/flower-1.webp', '/assets/classic/flower-2.webp', '/assets/classic/flower-3.webp',
   '/assets/cabin/back-light.webp', '/assets/cabin/back-dark.webp', '/assets/cabin/frame-light.webp', '/assets/cabin/frame-dark.webp', '/assets/cabin/boards.webp', '/assets/cabin/leaf-1.webp', '/assets/cabin/leaf-2.webp', '/assets/cabin/leaf-3.webp', '/assets/cabin/maple-shadow.webp',
@@ -25,8 +25,8 @@ const CORE = [
   '/assets/winter/back-dark.webp', '/assets/winter/back-light.webp', '/assets/winter/drift-light.webp', '/assets/winter/drift-dark.webp', '/assets/winter/flake-1.webp', '/assets/winter/flake-2.webp', '/assets/winter/flake-3.webp', '/assets/winter/frame-dark.webp', '/assets/winter/frame-light.webp', '/assets/winter/pond.webp', '/assets/winter/snowflakes.webp',
   '/assets/zen/back-dark.webp', '/assets/zen/back-light.webp', '/assets/zen/bamboo-shadow.webp', '/assets/zen/frame-dark.webp', '/assets/zen/frame-light.webp', '/assets/zen/lotus-1.webp', '/assets/zen/lotus-2.webp', '/assets/zen/lotus-3.webp', '/assets/zen/rake.webp', '/assets/zen/ripples.webp', '/assets/zen/rock.webp', '/assets/zen/sand.webp',
   '/assets/neon/back-dark.webp', '/assets/neon/back-light.webp', '/assets/neon/frame-dark.webp', '/assets/neon/frame-light.webp', '/assets/neon/glass.webp', '/assets/neon/star-1.webp', '/assets/neon/star-2.webp', '/assets/neon/star-3.webp',
-  '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
-  '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg', '/icons/games/spheresweeper.svg',
+  '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon-round-512.png', '/icons/icon.webp', '/icons/favicon.png', '/icons/games/cozy-hill.webp',
+  '/icons/games/untangle.webp', '/icons/games/sandfall.webp', '/icons/games/pour.webp', '/icons/games/spheresweeper.webp',
 ];
 
 self.addEventListener('install', (event) => {
