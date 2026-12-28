@@ -57,7 +57,7 @@
     function put(g, p, a, scale = 1) {
       g.save(); g.globalAlpha = a; g.translate(p.x, p.y); g.rotate(p.turn);
       if (p.flip !== undefined) g.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(p.flip)));
-      window.KindredArt.piece(g, p.kind, p.color, p.size * scale);
+      window.KindredArt.piece(g, p.kind, p.color, p.size * scale, look.id);
       g.restore();
     }
     function drawBusy(dt) {
@@ -103,7 +103,7 @@
 
     return {
       resize() { resize(); if (look) motes = Array.from({ length: MOTES }, () => mote(true)); },
-      setLook(l, isDark) { const fresh = look !== l; look = l; dark = isDark; if (fresh) motes = Array.from({ length: MOTES }, () => mote(true)); },
+      setLook(l, isDark) { const fresh = look !== l; look = l; dark = isDark; if (fresh) window.KindredArt.fetchPieces(l); if (fresh) motes = Array.from({ length: MOTES }, () => mote(true)); },
       set({ motes: m, particles, motion }) {
         Object.assign(on, { motes: m && motion, particles, motion });
         if (!motion) { pieces = []; rings = []; glints = []; }

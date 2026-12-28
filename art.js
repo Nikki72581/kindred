@@ -96,7 +96,12 @@
       `<radialGradient id="n" cx=".5" cy=".43" r=".75"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${deep || a}"/></radialGradient>`);
     },
   };
-  const back = (look, dark) => url(BACKS[look.id]((dark ? look.dark : look.light).back));
+  // Themes with finished artwork (docs/art) have a picture for a back. The drawn one stands behind it until it has loaded.
+  const FINISHED = { garden: { petal: 'daisy-2', leaf: 'leaf', daisy: 'daisy' } };
+  const back = (look, dark) => {
+    const drawn = url(BACKS[look.id]((dark ? look.dark : look.light).back));
+    return FINISHED[look.id] ? `url("assets/${look.id}/back-${dark ? 'dark' : 'light'}.webp") center / cover, ${drawn}` : drawn;
+  };
 
   // ---------- The little mark under a word ----------
   const MARKS = {
@@ -137,9 +142,22 @@
     },
     glint(g, c) { g.fillStyle = c; g.beginPath(); for (let p = 0; p < 8; p++) { const r = p % 2 ? 0.16 : 1, a = p * Math.PI / 4; g.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } g.fill(); },
   };
+  // The celebration's shapes, where a theme has pictures of them. Fetched when the theme is chosen.
+  const pictures = {};
+  function fetchPieces(look) {
+    for (const [kind, file] of Object.entries(FINISHED[look.id] || {})) {
+      const key = `${look.id}/${kind}`;
+      if (!pictures[key]) { pictures[key] = new Image(); pictures[key].src = `assets/${look.id}/${file}.webp`; }
+    }
+  }
   // Draw one piece `size` pixels across its half-width, at the current origin.
-  function piece(g, kind, color, size) { g.save(); g.scale(size, size); PIECES[kind](g, color); g.restore(); }
+  function piece(g, kind, color, size, lookId) {
+    const img = pictures[`${lookId}/${kind}`];
+    g.save(); g.scale(size, size);
+    if (img && img.naturalWidth) g.drawImage(img, -1.25, -1.25, 2.5, 2.5); else PIECES[kind](g, color);
+    g.restore();
+  }
 
-  root.KindredArt = { back, mark, piece };
+  root.KindredArt = { back, mark, piece, fetchPieces };
   if (typeof module !== 'undefined') module.exports = root.KindredArt;
 })(typeof window !== 'undefined' ? window : globalThis);

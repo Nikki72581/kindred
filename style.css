@@ -410,3 +410,34 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 
 /* Card lettering is semibold: lighter, and a little narrower. layout.js measures this weight. */
 .kcard .w, .slot .w, .kcard .name, .slot .name { font-weight: 600; }
+
+/* ---------- Finished artwork: the table and cards are pictures (docs/art) ---------- */
+/* Garden: linen cards on felt, in an oak tray with ivy at its corner. */
+:root[data-look='garden'] { --felt: #97b173; --felt-deep: #83a05f; --oak: url('assets/garden/frame-light.webp'); --well: #b9cb9a; }
+:root[data-theme='dark'][data-look='garden'] { --felt: #29452f; --felt-deep: #1f3726; --oak: url('assets/garden/frame-dark.webp'); --well: #1c3323; }
+:root[data-look='garden'] .cols::before {
+  z-index: -1; inset: -10px -11px -6px; border: 7px solid transparent; border-image: var(--oak) 48 / 7px stretch; border-radius: 12px;
+  background: url('assets/garden/felt.webp') 0 0 / 160px, linear-gradient(180deg, var(--felt), var(--felt-deep)); background-blend-mode: multiply; background-clip: border-box;
+  box-shadow: 0 5px 12px -4px var(--shade), inset 0 5px 9px -2px rgba(28, 40, 14, 0.45), inset 3px 0 6px -3px rgba(28, 40, 14, 0.4), inset -2px 0 5px -3px rgba(28, 40, 14, 0.3);
+}
+:root[data-look='garden'] .cols::after {
+  content: ''; position: absolute; z-index: -1; right: -18px; bottom: -13px; width: 118px; aspect-ratio: 1; pointer-events: none;
+  background: url('assets/garden/vine-low.webp') center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(28, 40, 14, 0.35));
+}
+:root[data-theme='dark'][data-look='garden'] .cols::after { filter: brightness(0.72) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
+/* Places for cards: pressed into the table and lined with felt. */
+:root[data-look='garden'] .stage :is(.slot.empty, .slot.locked, .col-empty, .pile.empty), :root[data-look='garden'] .stage .waste::before {
+  border: 1px solid color-mix(in srgb, var(--felt-deep) 70%, transparent); opacity: 1;
+  background: url('assets/garden/felt.webp') 0 0 / 160px, var(--well); background-blend-mode: multiply;
+  box-shadow: inset 0 3px 6px -1px rgba(36, 52, 20, 0.42), inset 0 -1px 1px rgba(255, 255, 240, 0.25), 0 1px 0 rgba(255, 255, 240, 0.35);
+}
+:root[data-theme='dark'][data-look='garden'] .stage :is(.slot.empty, .slot.locked, .col-empty, .pile.empty), :root[data-theme='dark'][data-look='garden'] .stage .waste::before { box-shadow: inset 0 3px 7px -1px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(200, 230, 190, 0.10); }
+:root[data-look='garden'] .stage .slot.locked { opacity: 0.8; overflow: visible; }
+:root[data-look='garden'] .stage :is(.slot.empty.target, .col.target .col-empty) { border: 2px solid var(--ink); }
+/* A hint shines gold, as green would be lost on the felt. */
+:root[data-look='garden'] .stage .hinted { --celebrate: #f2b705; }
+:root[data-theme='dark'][data-look='garden'] .stage .hinted { --celebrate: #ffd257; }
+/* Cotton paper on every face. */
+:root[data-look='garden'] .stage .kcard:not(.down):not(.peeking):not(.away), :root[data-look='garden'] .stage .slot.open {
+  background: url('assets/garden/paper.webp') 0 0 / 150px, linear-gradient(155deg, var(--face-a), var(--face-b)); background-blend-mode: multiply;
+}
