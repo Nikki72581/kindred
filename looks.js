@@ -33,7 +33,7 @@
   const tones = (s) => s.split(' ');
   const LOOKS = [
     {
-      id: 'classic', name: 'Classic Paper', description: 'Ivory cards and sandy dunes', radius: 10,
+      id: 'classic', name: 'Classic Paper', description: 'Ivory cards and paper dunes', radius: 10,
       pieces: ['confetti', 'flower'], petals: tones('#df8768 #a497c0 #eba65d #c5688b #7eaea3 #f2c9a0'),
       light: {
         face: ['#fffdf8', '#fbf3e6'], line: '#dccfbb', edge: '#d6c5aa', ink: '#35322d', mark: '#c9a573',
@@ -42,7 +42,7 @@
         tones: tones('#7eb3a4 #eba04a #b08fd0 #cf6040 #2b5b50 #5f97cc #a53d69 #e2d27c'),
       },
       dark: {
-        face: ['#463e35', '#393129'], line: '#6b5f51', edge: '#191613', ink: '#f1e8db', mark: '#a5855a',
+        face: ['#3f5663', '#334854'], line: '#66808c', edge: '#0f1c24', ink: '#f3eee5', mark: '#c9a45c',
         slot: 'rgba(0,0,0,.18)', slotLine: '#85786a', mat: 'rgba(0,0,0,.20)', mystery: '#11100e', shade: 'rgba(0,0,0,.5)',
         back: ['#4a4036', '#5b4e40', '#c98a4a', '#4f7d73', '#a1603f', '#7d4433', '#6d5f4f'],
         tones: tones('#86bdae #e0964a #ac8bcc #cc6042 #35695d #5d93c6 #b04f78 #dccb78'),

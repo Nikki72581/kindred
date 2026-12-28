@@ -8,7 +8,7 @@ back-light.webp, back-dark.webp     the card back: a pink flower between two spr
 frame-light.webp, frame-dark.webp   the oak round the table, stretched by border-image: 48 wide on every side
 felt.webp                           soft felt, nearly white, to multiply over a color. Repeats
 leaf.webp                           one ivy leaf, for the celebration
-paper.webp, daisy*.webp, vine-low.webp, shade-*.webp   the same as Sandfall's
+daisy*.webp, vine-low.webp, shade-*.webp   the same as Sandfall's
 """
 import bpy, math, os, random, sys, tempfile, numpy as np
 from mathutils import Vector
