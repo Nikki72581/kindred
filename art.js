@@ -97,10 +97,15 @@
     },
   };
   // Themes with finished artwork (docs/art) have a picture for a back. The drawn one stands behind it until it has loaded.
-  const FINISHED = { garden: { petal: 'daisy-2', leaf: 'leaf', daisy: 'daisy' } };
+  // Each lists its pictures for the celebration's shapes; a shape with several takes turns by color.
+  const FINISHED = {
+    classic: { flower: ['flower-1', 'flower-2', 'flower-3'] },
+    garden: { petal: ['daisy-2'], leaf: ['leaf'], daisy: ['daisy'] },
+  };
+  const finished = (look) => look.id in FINISHED;
   const back = (look, dark) => {
     const drawn = url(BACKS[look.id]((dark ? look.dark : look.light).back));
-    return FINISHED[look.id] ? `url("assets/${look.id}/back-${dark ? 'dark' : 'light'}.webp") center / cover, ${drawn}` : drawn;
+    return finished(look) ? `url("assets/${look.id}/back-${dark ? 'dark' : 'light'}.webp") center / cover, ${drawn}` : drawn;
   };
 
   // ---------- The little mark under a word ----------
@@ -145,19 +150,19 @@
   // The celebration's shapes, where a theme has pictures of them. Fetched when the theme is chosen.
   const pictures = {};
   function fetchPieces(look) {
-    for (const [kind, file] of Object.entries(FINISHED[look.id] || {})) {
+    for (const [kind, files] of Object.entries(FINISHED[look.id] || {})) {
       const key = `${look.id}/${kind}`;
-      if (!pictures[key]) { pictures[key] = new Image(); pictures[key].src = `assets/${look.id}/${file}.webp`; }
+      if (!pictures[key]) pictures[key] = files.map((f) => Object.assign(new Image(), { src: `assets/${look.id}/${f}.webp` }));
     }
   }
   // Draw one piece `size` pixels across its half-width, at the current origin.
   function piece(g, kind, color, size, lookId) {
-    const img = pictures[`${lookId}/${kind}`];
+    const all = pictures[`${lookId}/${kind}`], img = all && all[parseInt(color.slice(1), 16) % all.length];
     g.save(); g.scale(size, size);
     if (img && img.naturalWidth) g.drawImage(img, -1.25, -1.25, 2.5, 2.5); else PIECES[kind](g, color);
     g.restore();
   }
 
-  root.KindredArt = { back, mark, piece, fetchPieces };
+  root.KindredArt = { back, mark, piece, fetchPieces, finished };
   if (typeof module !== 'undefined') module.exports = root.KindredArt;
 })(typeof window !== 'undefined' ? window : globalThis);

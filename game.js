@@ -1043,6 +1043,7 @@
     const root = document.documentElement, dark = isDark(), { look } = settings;
     root.dataset.theme = dark ? 'dark' : 'light';
     root.dataset.look = look.id;
+    root.toggleAttribute('data-art', A.finished(look));
     root.dataset.bands = settings.contrast ? 'contrast' : 'theme';
     for (const [k, v] of Object.entries(skinVars(look, dark))) root.style.setProperty(k, v);
     const css = getComputedStyle(root);
