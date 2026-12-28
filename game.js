@@ -1054,8 +1054,31 @@
     syncFx();
     refreshSettings();
     render();
+    if (!menuEl.hidden && !$('menuHow').hidden) drawHow(); // light or dark changed while it was open
   }
   const syncFx = () => fx.set({ motes: settings.effects && !state.paused, particles: settings.effects, motion: !reduceMotion.matches });
+
+  // The pictures in How to play: this theme's own cards, with signs drawn over them.
+  function howHtml(kind) {
+    const { look } = settings, b = T.band(look, isDark(), settings.contrast, 1), band = `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
+    const at = (x, y) => `left:${x / 3}%;top:${y / 2.5}%`;
+    const cat = (x, y) => `<i class="kcard cat" style="${at(x, y)};${band}"><span class="corner">0/4</span><i class="mark"></i><span class="band"><span class="name">Plants</span></span></i>`;
+    const word = (text, x, y, cls = '') => `<i class="kcard word is-top ${cls}" style="${at(x, y)}"><span class="w">${text}</span><i class="mark"></i></i>`;
+    const back = (x, y) => `<i class="kcard down" style="${at(x, y)}"></i>`;
+    return kind === 'open' ? `<i class="how-slot" style="${at(166, 46)}"></i>${cat(24, 46)}`
+      : kind === 'gather' ? `${cat(174, 46)}${word('Fern', 24, 46)}`
+      : `${back(170, 52)}${back(174, 47)}${back(178, 42)}${word('Fern', 24, 46)}`;
+  }
+  function drawHow() {
+    for (const el of $('menuHow').querySelectorAll('.how-cards')) {
+      const kind = el.dataset.how;
+      el.innerHTML = `${howHtml(kind)}<canvas width="600" height="500"></canvas>`;
+      const c = HowSign.on(el.lastChild);
+      if (kind === 'open') HowSign.arrow(c, 74, 196, 216, 190, -0.3);
+      else if (kind === 'gather') HowSign.arrow(c, 74, 196, 224, 190, -0.3);
+      else HowSign.touch(c, 226, 122);
+    }
+  }
 
   function setTheme(v) { settings.theme = v; store.set('theme', v); applyTheme(); }
   function setMuted(m) {
@@ -1224,7 +1247,7 @@
     buttons('modePicker').forEach((b) => b.addEventListener('click', () => switchMode(b.dataset.mode)));
     $('practiceTier').addEventListener('change', (e) => setTier(oneOf(K.TIERS, e.target.value, 'easy')));
     on('mStats', showStats);
-    on('mHow', () => showPane('menuHow'));
+    on('mHow', () => { showPane('menuHow'); drawHow(); });
     on('mSettings', () => { showPane('menuSettings'); refreshSettings(); });
     on('mGames', () => showPane('menuGames'));
     on('mRestart', () => {
