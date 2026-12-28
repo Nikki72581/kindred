@@ -74,7 +74,7 @@
         tones: tones('#74d3b0 #ffab3d #a685e6 #de3c5c #1d7370 #6fc0ee #f79ac2 #f5e06c'),
       },
       dark: {
-        face: ['#513b47', '#432f3a'], line: '#835d6f', edge: '#1b1217', ink: '#fbe9f0', mark: '#d17a95',
+        face: ['#584678', '#493a67'], line: '#8a74b4', edge: '#17112c', ink: '#fbe9f4', mark: '#e08fb0',
         slot: 'rgba(0,0,0,.18)', slotLine: '#99707f', mat: 'rgba(0,0,0,.18)', mystery: '#150d12', shade: 'rgba(0,0,0,.5)',
         back: ['#5d3f4c', '#a8566c', '#d0607e', '#4f8aa3', '#b48d45', '#7a67a8', '#d9bcc8'],
         tones: tones('#6cc7a6 #f0a13e #a084d9 #d94a67 #2a807b #66b3de #ea8fb5 #e8d368'),

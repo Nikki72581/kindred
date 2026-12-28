@@ -100,6 +100,7 @@
   // Each lists its pictures for the celebration's shapes; a shape with several takes turns by color.
   const FINISHED = {
     classic: { flower: ['flower-1', 'flower-2', 'flower-3'] },
+    candy: { sprinkle: ['sprinkle-1', 'sprinkle-2', 'sprinkle-3'], sweet: ['sweet', 'swirl'] },
     cabin: { maple: ['leaf-1', 'leaf-2'], leaf: ['leaf-3'] },
     garden: { petal: ['daisy-2'], leaf: ['leaf'], daisy: ['daisy'] },
     winter: { snow: ['flake-1', 'flake-2', 'flake-3'] },

@@ -426,6 +426,9 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 :root[data-look='winter'] { --tray: url('assets/winter/frame-light.webp'); --cloth: url('assets/winter/pond.webp') 0 0 / 400px; --cloth-a: #a9cfe3; --cloth-b: #8fbdd6; --press: 28, 74, 104; --well: #9cc4d9; --well-line: #80adc5; --lit: rgba(255, 255, 255, 0.7); --hint-glow: #7a4fd0; }
 :root[data-theme='dark'][data-look='winter'] { --tray: url('assets/winter/frame-dark.webp'); --cloth-a: #274a61; --cloth-b: #1c3a4e; --press: 0, 8, 16; --well: #1a3445; --well-line: #3a5f76; --lit: rgba(180, 220, 240, 0.14); --hint-glow: #ffd27a; }
 
+:root[data-look='candy'] { --tray: url('assets/candy/frame-light.webp'); --cloth: url('assets/candy/icing.webp') 0 0 / 420px; --cloth-a: #d8c8f0; --cloth-b: #cbb9e8; --press: 84, 48, 120; --well: #c9b8e6; --well-line: #b09bd6; --lit: rgba(255, 255, 255, 0.6); --hint-glow: #e0357a; }
+:root[data-theme='dark'][data-look='candy'] { --tray: url('assets/candy/frame-dark.webp'); --cloth-a: #3f3568; --cloth-b: #342b5a; --press: 6, 2, 20; --well: #2b2450; --well-line: #5a4c8c; --lit: rgba(220, 200, 255, 0.14); --hint-glow: #ffd27a; }
+
 :root[data-art] .cols::before {
   z-index: -1; inset: -10px -11px -6px; border: 7px solid transparent; border-image: var(--tray) 48 / 7px stretch; border-radius: 12px;
   background: var(--cloth), linear-gradient(180deg, var(--cloth-a), var(--cloth-b)); background-blend-mode: multiply; background-clip: border-box;
@@ -448,8 +451,8 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 
 /* Cabin: the maple's shadow falls on the wall, behind the table. */
 :root[data-look='cabin'] .card::before, :root[data-look='cabin'] .card::after { z-index: -2; }
-/* Wood and ice are darker than paper, so what's on their places needs full ink. */
-:root:is([data-look='cabin'], [data-look='winter']) .stage :is(.slot.empty, .slot.locked) { color: var(--ink); }
+/* These tables are darker than paper, so what's on their places needs full ink. */
+:root:is([data-look='cabin'], [data-look='winter'], [data-look='candy']) .stage :is(.slot.empty, .slot.locked) { color: var(--ink); }
 
 /* Winter: snow has drifted along the bottom of the table. */
 :root[data-look='winter'] .cols::after {
@@ -457,6 +460,13 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
   background: url('assets/winter/drift-light.webp') center bottom / 100% 100% no-repeat; filter: drop-shadow(0 1px 2px rgba(28, 74, 104, 0.4));
 }
 :root[data-theme='dark'][data-look='winter'] .cols::after { background-image: url('assets/winter/drift-dark.webp'); filter: drop-shadow(0 2px 3px rgba(0, 8, 16, 0.6)); }
+
+/* Candy: a few sweets left at the table's corner. */
+:root[data-look='candy'] .cols::after {
+  content: ''; position: absolute; z-index: -1; right: -16px; bottom: -14px; width: 96px; aspect-ratio: 15 / 11; pointer-events: none;
+  background: url('assets/candy/treats.webp') center / contain no-repeat;
+}
+:root[data-theme='dark'][data-look='candy'] .cols::after { filter: brightness(0.82); }
 
 /* Garden: ivy at the tray's corner. */
 :root[data-look='garden'] .cols::after {
