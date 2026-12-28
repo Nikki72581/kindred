@@ -429,6 +429,9 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
 :root[data-look='candy'] { --tray: url('assets/candy/frame-light.webp'); --cloth: url('assets/candy/icing.webp') 0 0 / 420px; --cloth-a: #d8c8f0; --cloth-b: #cbb9e8; --press: 84, 48, 120; --well: #c9b8e6; --well-line: #b09bd6; --lit: rgba(255, 255, 255, 0.6); --hint-glow: #e0357a; }
 :root[data-theme='dark'][data-look='candy'] { --tray: url('assets/candy/frame-dark.webp'); --cloth-a: #3f3568; --cloth-b: #342b5a; --press: 6, 2, 20; --well: #2b2450; --well-line: #5a4c8c; --lit: rgba(220, 200, 255, 0.14); --hint-glow: #ffd27a; }
 
+:root[data-look='zen'] { --tray: url('assets/zen/frame-light.webp'); --cloth: url('assets/zen/rake.webp') 0 0 / 260px; --well-cloth: url('assets/zen/sand.webp') 0 0 / 128px; --cloth-a: #e2d0b0; --cloth-b: #d9c5a2; --press: 74, 56, 30; --well: #cdb993; --well-line: #b9a47c; --lit: rgba(255, 250, 235, 0.6); --hint-glow: #dd6f12; }
+:root[data-theme='dark'][data-look='zen'] { --tray: url('assets/zen/frame-dark.webp'); --cloth-a: #4a453b; --cloth-b: #3f3b32; --press: 0, 0, 0; --well: #2f2c26; --well-line: #5c574a; --lit: rgba(240, 230, 205, 0.12); --hint-glow: #f0b45a; }
+
 :root[data-art] .cols::before {
   z-index: -1; inset: -10px -11px -6px; border: 7px solid transparent; border-image: var(--tray) 48 / 7px stretch; border-radius: 12px;
   background: var(--cloth), linear-gradient(180deg, var(--cloth-a), var(--cloth-b)); background-blend-mode: multiply; background-clip: border-box;
@@ -449,10 +452,10 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
   background: url('assets/shared/paper.webp') 0 0 / 150px, linear-gradient(155deg, var(--face-a), var(--face-b)); background-blend-mode: multiply;
 }
 
-/* Cabin: the maple's shadow falls on the wall, behind the table. */
-:root[data-look='cabin'] .card::before, :root[data-look='cabin'] .card::after { z-index: -2; }
+/* Cabin and Zen: the shadow of leaves falls on the wall, behind the table. */
+:root:is([data-look='cabin'], [data-look='zen']) .card::before, :root[data-look='cabin'] .card::after { z-index: -2; }
 /* These tables are darker than paper, so what's on their places needs full ink. */
-:root:is([data-look='cabin'], [data-look='winter'], [data-look='candy']) .stage :is(.slot.empty, .slot.locked) { color: var(--ink); }
+:root:is([data-look='cabin'], [data-look='winter'], [data-look='candy'], [data-look='zen']) .stage :is(.slot.empty, .slot.locked) { color: var(--ink); }
 
 /* Winter: snow has drifted along the bottom of the table. */
 :root[data-look='winter'] .cols::after {
@@ -467,6 +470,13 @@ h1,.menu-title{font-weight:650;letter-spacing:-.035em;margin-right:0}
   background: url('assets/candy/treats.webp') center / contain no-repeat;
 }
 :root[data-theme='dark'][data-look='candy'] .cols::after { filter: brightness(0.82); }
+
+/* Zen: a mossy rock at the table's corner, with the sand raked round it. */
+:root[data-look='zen'] .cols::after {
+  content: ''; position: absolute; z-index: -1; right: -2px; bottom: 3px; width: 112px; aspect-ratio: 1; pointer-events: none;
+  background: url('assets/zen/rock.webp') center / contain no-repeat;
+}
+:root[data-theme='dark'][data-look='zen'] .cols::after { filter: brightness(0.7); }
 
 /* Garden: ivy at the tray's corner. */
 :root[data-look='garden'] .cols::after {

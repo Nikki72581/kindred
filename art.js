@@ -104,6 +104,7 @@
     cabin: { maple: ['leaf-1', 'leaf-2'], leaf: ['leaf-3'] },
     garden: { petal: ['daisy-2'], leaf: ['leaf'], daisy: ['daisy'] },
     winter: { snow: ['flake-1', 'flake-2', 'flake-3'] },
+    zen: { lotus: ['lotus-1', 'lotus-2', 'lotus-3'] },
   };
   const finished = (look) => look.id in FINISHED;
   const back = (look, dark) => {
