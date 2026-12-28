@@ -1178,7 +1178,7 @@
     // A daily deck nobody has touched follows the date, even if the app stayed open overnight.
     if (daily && state.day !== today && !inProgress()) loadGame(true);
     const started = inProgress(), doneToday = daily && completedDays().includes(state.day), late = daily && state.day !== today;
-    $('mContinueLabel').textContent = started ? 'CONTINUE' : doneToday ? 'PLAY AGAIN' : 'PLAY';
+    $('mContinueLabel').textContent = started ? 'Continue' : doneToday ? 'Play again' : 'Play';
     const name = daily ? `${late ? 'Yesterday’s deck' : 'Today’s deck'} · ${prettyDay(state.day)}` : mode === 'practice' ? `${titleCase(state.tier)} · Deal ${state.level}` : `${isZen() ? 'Zen level' : 'Level'} ${state.level}`;
     $('mContinueSub').textContent = started ? `${name} · ${percent()}%` : doneToday ? 'Gathered today · counted once' : name;
     $('mRestart').hidden = !started;
