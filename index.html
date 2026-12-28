@@ -18,12 +18,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
   <link rel="preload" href="fonts/CabinCondensed-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="shared.css?v=29" />
-  <link rel="stylesheet" href="style.css?v=29" />
-  <link rel="stylesheet" href="more-games.css?v=29" />
-  <link rel="stylesheet" href="menu.css?v=29" />
+  <link rel="stylesheet" href="shared.css?v=30" />
+  <link rel="stylesheet" href="style.css?v=30" />
+  <link rel="stylesheet" href="more-games.css?v=30" />
+  <link rel="stylesheet" href="menu.css?v=30" />
   <!-- Old address to new address, with the player's progress. Must run before anything reads the saves. -->
-  <script src="move-home.js?v=29"></script>
+  <script src="move-home.js?v=30"></script>
   <script>
     // Theme, light or dark, and text size, all before the first paint so nothing flashes.
     try {
@@ -163,17 +163,28 @@
       <div class="menu-pane" id="menuHow" hidden>
         <p class="menu-eyebrow">How to play</p>
         <h3 class="confirm-title" tabindex="-1">Gather the kin</h3>
-        <ol class="steps help-steps">
-          <li>Every word belongs to one category. Bring all of a category's words to its pile to gather it. Some categories are all pictures.</li>
-          <li><b>Open a pile</b> by putting a category card, the one with the colored border, on an empty slot. Slots are few, so choose which kind to open.</li>
-          <li><b>No slot free?</b> Rest a category card on a word of its own kind. Nothing can go on top of it until you move it up to a slot.</li>
-          <li><b>Drag a word to where it goes,</b> or tap the word and then the place: its pile, an empty column, or a word of the same kind. Words of one kind move together. Tap a word twice to send it straight home.</li>
-          <li><b>Tap the deck</b> to turn a card over. It turns back over when it runs out, as often as you like.</li>
-          <li><b>? ? ?</b> piles are a mystery. Their name shows once three words are in.</li>
-          <li><b>Peek</b> shows the hidden cards until you tap to close it, the <b>locked slot</b> opens one more pile once per level, and the light bulb shows a good next move.</li>
-          <li>Fewer moves and wrong guesses earn more stars. A hint keeps a level at two stars. Three stars earns an extra peek for the next level (you can hold two), and every third perfect level in a row adds an extra undo.</li>
-          <li><b>Zen</b> has the same levels with no limits and no stars. <b>Daily</b> is one deck a day, the same for everyone. <b>Practice</b> lets you pick a difficulty.</li>
+        <!-- The pictures are drawn by game.js (howHtml), in the player's own theme. The words say it all without them. -->
+        <ol class="how">
+          <li><span class="how-pic how-cards" data-how="open" aria-hidden="true"></span><p><b>Open a pile</b> Put a category card, the one with the colored border, on an empty slot.</p></li>
+          <li><span class="how-pic how-cards" data-how="gather" aria-hidden="true"></span><p><b>Gather its words</b> Drag each word to its pile. Bring them all to finish it.</p></li>
+          <li><span class="how-pic how-cards" data-how="deck" aria-hidden="true"></span><p><b>Tap the deck</b> It turns over a new card, as often as you like.</p></li>
+          <li><span class="how-pic how-tools" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></span><p><b>Stuck?</b> The light bulb shows a good next move, and Peek shows the hidden cards.</p></li>
         </ol>
+        <details class="how-more">
+          <summary>More details</summary>
+          <ul>
+            <li><b>Moving words:</b> words also go on an empty column or on a word of the same kind, and words of one kind move together. You can tap the word and then the place, or tap a word twice to send it straight home.</li>
+            <li><b>Pictures:</b> some categories are all pictures.</li>
+            <li><b>No slot free?</b> rest a category card on a word of its own kind. Nothing can go on top of it until you move it up to a slot.</li>
+            <li><b>Mystery piles:</b> ? ? ? hides a name until three words are in.</li>
+            <li><b>Locked slot:</b> opens one more pile, once per level.</li>
+            <li><b>Peek:</b> stays open until you tap to close it.</li>
+            <li><b>Stars:</b> fewer moves and wrong guesses earn more. A hint keeps a level at two stars. Three stars earns an extra peek for the next level, and you can hold two. Every third perfect level in a row adds an extra undo.</li>
+            <li><b>Zen:</b> the same levels with no limits and no stars.</li>
+            <li><b>Daily:</b> one deck a day, the same for everyone.</li>
+            <li><b>Practice:</b> pick a difficulty.</li>
+          </ul>
+        </details>
         <div class="menu-buttons"><button class="menu-btn primary" id="guideStart">Guide me</button><button class="menu-btn" data-back>Back</button></div>
       </div>
 
@@ -297,22 +308,22 @@
     </div>
   </div>
 
-  <script src="shared.js?v=29"></script>
-  <script src="words.js?v=29"></script>
-  <script src="library.js?v=29"></script>
-  <script src="pictures.js?v=29"></script>
-  <script src="picture-art.js?v=29"></script>
-  <script src="core.js?v=29"></script>
-  <script src="rewards.js?v=29"></script>
-  <script src="saves.js?v=29"></script>
-  <script src="looks.js?v=29"></script>
-  <script src="art.js?v=29"></script>
-  <script src="layout.js?v=29"></script>
-  <script src="fx.js?v=29"></script>
-  <script src="sound.js?v=29"></script>
-  <script src="game.js?v=29"></script>
-  <script src="menu.js?v=29"></script>
-  <script src="more-games.js?v=29"></script>
-  <script src="pwa.js?v=29"></script>
+  <script src="shared.js?v=30"></script>
+  <script src="words.js?v=30"></script>
+  <script src="library.js?v=30"></script>
+  <script src="pictures.js?v=30"></script>
+  <script src="picture-art.js?v=30"></script>
+  <script src="core.js?v=30"></script>
+  <script src="rewards.js?v=30"></script>
+  <script src="saves.js?v=30"></script>
+  <script src="looks.js?v=30"></script>
+  <script src="art.js?v=30"></script>
+  <script src="layout.js?v=30"></script>
+  <script src="fx.js?v=30"></script>
+  <script src="sound.js?v=30"></script>
+  <script src="game.js?v=30"></script>
+  <script src="menu.js?v=30"></script>
+  <script src="more-games.js?v=30"></script>
+  <script src="pwa.js?v=30"></script>
 </body>
 </html>
