@@ -465,7 +465,7 @@
     ][g - 1];
     $('guideTitle').textContent = title;
     $('guideText').textContent = text;
-    $('guideSkip').textContent = g === 3 ? 'GOT IT' : 'SKIP';
+    $('guideSkip').textContent = g === 3 ? 'Got it' : 'Skip';
     $('guide').hidden = false;
     renderGlow();
   }
@@ -518,13 +518,13 @@
   }
   function updateHud() {
     const { s, L } = state;
-    $('sub').textContent = levelLabel();
+    $('sub').textContent = sentence(levelLabel());
     const pct = percent();
     $('barFill').style.width = pct + '%';
     $('bar').setAttribute('aria-valuenow', pct);
     $('pct').textContent = pct + '%';
     const done = s.done.filter(Boolean).length;
-    $('infoTop').textContent = done === L.cats.length ? 'ALL GATHERED' : `${done} OF ${L.cats.length} GATHERED`;
+    $('infoTop').textContent = done === L.cats.length ? 'All gathered' : `${done} of ${L.cats.length} gathered`;
     // One small card per category; it fills with its color once gathered.
     const order = s.done.map((d, i) => [d, i]).sort((a, b) => b[0] - a[0]);
     $('kin').innerHTML = order.map(([d, i]) => (d ? `<i class="on" style="${bandVars(i)}"></i>` : '<i></i>')).join('');
@@ -987,7 +987,7 @@
 
   function showDone({ stars, result, tier, streakDays, helped }) {
     const { L, mode } = state, daily = mode === 'daily';
-    $('doneEyebrow').textContent = `${stars === 3 ? 'PERFECT · ' : ''}${levelLabel()}`;
+    $('doneEyebrow').textContent = sentence(`${stars === 3 ? 'PERFECT · ' : ''}${levelLabel()}`);
     $('doneTitle').textContent = TITLES[(state.level + state.moves) % TITLES.length];
     $('doneCard').dataset.tier = tier;
     $('stars').hidden = isZen();
@@ -1006,8 +1006,8 @@
 
     $('gathered').classList.toggle('many', L.cats.length > 4);
     $('gathered').innerHTML = L.cats.map((c, i) => `<div style="${bandVars(i)}"><b>${esc(F.sentence(c.name))}</b>${c.pictures ? `<p class="pics" role="img" aria-label="${esc(c.words.map(titleCase).join(', '))}">${c.pictures.map((id) => picture(id, '')).join('')}</p>` : `<p>${c.words.map((w) => esc(titleCase(w))).join(', ')}</p>`}</div>`).join('');
-    $('doneStats').textContent = isZen() ? '' : [plural(state.moves, 'MOVE', 'MOVES'), plural(state.misses, 'MISS', 'MISSES'), plural(state.undosUsed, 'UNDO', 'UNDOS')].join(' · ');
-    $('nextBtn').textContent = daily ? 'BACK TO MENU' : 'NEXT LEVEL';
+    $('doneStats').textContent = isZen() ? '' : [plural(state.moves, 'move', 'moves'), plural(state.misses, 'miss', 'misses'), plural(state.undosUsed, 'undo', 'undos')].join(' · ');
+    $('nextBtn').textContent = daily ? 'Back to menu' : 'Next level';
     $('done').hidden = false;
     $('card').inert = true;
     $('gathered').scrollTop = 0;
@@ -1019,8 +1019,8 @@
     row.hidden = !result || !result.perfect;
     if (row.hidden) { row.innerHTML = ''; return; }
     const { streak } = result.next, filled = result.milestone ? R.STREAK : streak % R.STREAK;
-    row.innerHTML = (result.earnedPeek ? '<span class="done-chip">+1 PEEK</span>' : '') + (result.earnedUndo ? '<span class="done-chip chip-undo">+1 UNDO</span>' : '')
-      + `<span class="done-pips">${[0, 1, 2].map((i) => `<i class="${i < filled ? 'on' : ''}" style="--i:${i}"></i>`).join('')}<b>${streak > 1 ? `${streak} IN A ROW` : 'STREAK'}</b></span>`;
+    row.innerHTML = (result.earnedPeek ? '<span class="done-chip">+1 peek</span>' : '') + (result.earnedUndo ? '<span class="done-chip chip-undo">+1 undo</span>' : '')
+      + `<span class="done-pips">${[0, 1, 2].map((i) => `<i class="${i < filled ? 'on' : ''}" style="--i:${i}"></i>`).join('')}<b>${streak > 1 ? `${streak} in a row` : 'Streak'}</b></span>`;
   }
   function next() {
     Sound.wake();
