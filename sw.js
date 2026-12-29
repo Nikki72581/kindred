@@ -10,12 +10,12 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=20', '/web-limit.js?v=20', '/web-limit.css?v=20', '/shared.css?v=20', '/style.css?v=20',
-  '/shared.js?v=20', '/words.js?v=20', '/library.js?v=20', '/pictures.js?v=20', '/picture-art.js?v=20', '/core.js?v=20', '/rewards.js?v=20', '/saves.js?v=20', '/looks.js?v=20',
-  '/art.js?v=20', '/layout.js?v=20', '/fx.js?v=20', '/sound.js?v=20', '/game.js?v=20', '/more-games.js?v=20', '/more-games.css?v=20', '/pwa.js?v=20',
+  '/', '/index.html', '/move-home.js?v=21', '/web-limit.js?v=21', '/web-limit.css?v=21', '/badges/app-store.svg', '/badges/google-play.png', '/shared.css?v=21', '/style.css?v=21',
+  '/shared.js?v=21', '/words.js?v=21', '/library.js?v=21', '/pictures.js?v=21', '/picture-art.js?v=21', '/core.js?v=21', '/rewards.js?v=21', '/saves.js?v=21', '/looks.js?v=21',
+  '/art.js?v=21', '/layout.js?v=21', '/fx.js?v=21', '/sound.js?v=21', '/game.js?v=21', '/more-games.js?v=21', '/more-games.css?v=21', '/pwa.js?v=21',
   '/fonts/ManropeVariable.ttf', '/fonts/CabinCondensed-SemiBold.woff2', '/manifest.webmanifest', '/favicon.svg',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg',
   '/icons/games/untangle.svg', '/icons/games/sandfall.svg', '/icons/games/pour.svg', '/icons/games/spheresweeper.svg',
