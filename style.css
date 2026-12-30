@@ -284,7 +284,8 @@ label[data-haptic-tick] { z-index: 70; }
 @media (prefers-reduced-motion: reduce) {
   .kcard, .pile, .tool { transition: none; }
   .slot.sealed, .slot.reveal .band, .stars svg { animation: none; }
-  .hinted { animation: none; box-shadow: 0 0 0 3px var(--celebrate); }
+  /* !important: each theme's cards and piles have shadows of their own, which would hide it. */
+  .hinted { animation: none; box-shadow: 0 0 0 3px var(--celebrate), 0 0 14px 5px color-mix(in srgb, var(--celebrate) 45%, transparent) !important; }
 }
 @media (prefers-contrast: more) { .kcard, .pile, .slot.open { border-color: var(--face-ink); } }
 
