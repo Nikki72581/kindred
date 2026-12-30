@@ -160,7 +160,7 @@ h1 { letter-spacing: 0.22em; margin-right: -0.22em; }
 .col { position: relative; flex: none; width: var(--cw); cursor: pointer; }
 .col-empty { position: absolute; left: 0; top: 0; width: 100%; height: var(--ch); border-radius: var(--round); border: 1.5px dashed var(--slot-line); background: var(--slot-bg); box-shadow: inset 0 3px 7px -3px var(--shade); cursor: pointer; }
 /* Lies over the slots, so the opened-up columns stay in view. */
-.peek-line { position: absolute; left: 0; right: 0; bottom: calc(100% - var(--ch) - var(--gap) - var(--sh) - 6px); z-index: 55; min-height: calc(var(--sh) + 10px); display: grid; align-content: center; font-size: 13px; line-height: 1.35; letter-spacing: 0.06em; font-weight: 700; color: var(--ink); text-align: center; background: var(--frame); border: 1px solid var(--line); padding: 8px 10px; border-radius: 12px; box-shadow: 0 8px 20px -6px var(--shade); }
+.peek-line { position: absolute; left: 0; right: 0; bottom: calc(100% - var(--ch) - var(--gap) - var(--sh) - 6px); z-index: 55; min-height: calc(var(--sh) + 10px); display: grid; align-content: center; font-size: 15px; line-height: 1.35; letter-spacing: 0.01em; font-weight: 700; color: var(--ink); text-align: center; background: var(--frame); border: 1px solid var(--line); padding: 8px 10px; border-radius: 12px; box-shadow: 0 8px 20px -6px var(--shade); }
 .peek-line[hidden] { display: none; }
 label[data-haptic-tick] { z-index: 70; }
 
@@ -272,7 +272,7 @@ label[data-haptic-tick] { z-index: 70; }
 :root[data-text='large'] .tool { font-size: 14px; }
 :root[data-text='large'] .tool-count, :root[data-text='large'] .pile-count { font-size: 15px; min-width: 25px; height: 25px; }
 :root[data-text='large'] .info-line { font-size: 19px; }
-:root[data-text='large'] .peek-line { font-size: 15px; }
+:root[data-text='large'] .peek-line { font-size: 17px; }
 :root[data-text='large'] .gathered b { font-size: 13px; }
 :root[data-text='large'] .gathered p { font-size: 17px; }
 :root[data-text='large'] .slot.empty p { font-size: 13px; letter-spacing: 0; }

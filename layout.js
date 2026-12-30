@@ -2,12 +2,14 @@
  *
  * Every card is the same size, on a grid five across, and stays that size for the
  * whole level. A long word shrinks to stay on one line, and only breaks onto a
- * second (see KINDRED_BREAKS) if it would get smaller than ONE_LINE.
+ * second (see KINDRED_BREAKS) if it would get smaller than ONE_LINE, or than
+ * OPEN_LINE on an uncovered card, where there is room for two.
  */
 (function (root) {
   'use strict';
   const MIN_LABEL = 12;  // smallest lettering on a card, wherever the card allows
   const ONE_LINE = 11;   // a long word may shrink to this before it is broken onto two lines
+  const OPEN_LINE = 13;  // on an uncovered card there is room for two lines, so it breaks sooner
   // The words have a face of their own: narrow, open and easy to read when small.
   const FONT = '"Cabin Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -43,8 +45,15 @@
     return { lines: [text], size: Math.min(max, tight), space: 0.01 };
   }
 
+  // The last word on a pile: there is only room for one line above the count, unless it's two short words.
+  function fitLine(text, width, max, height) {
+    const fit = fitWord(text, width, max, 0);
+    return fit.lines.length * fit.size * 1.04 <= height ? fit : { lines: [text], size: Math.min(max, height, width / (em(text) + 0.01 * text.length)), space: 0.01 };
+  }
+
   // A category name in a box: the largest size whose wrapped lines fit.
-  function fitName(text, width, height, max) {
+  // `least`: long words in it are broken rather than going below this size.
+  function fitName(text, width, height, max, least = ONE_LINE) {
     const space = 0.01;
     const wrap = (size, split) => {
       const fits = (t) => size * (em(t) + space * t.length) <= width;
@@ -57,7 +66,7 @@
       }
       return lines.every(fits) && lines.length * size * 1.08 <= height ? { lines, size, space } : null;
     };
-    for (let s = max; s >= ONE_LINE; s -= 0.5) { const r = wrap(s, false); if (r) return r; }
+    for (let s = max; s >= least; s -= 0.5) { const r = wrap(s, false); if (r) return r; }
     for (let s = max; s >= 9; s -= 0.5) { const r = wrap(s, true); if (r) return r; }
     return { lines: text.split(' '), size: 9, space: 0 };
   }
@@ -132,7 +141,7 @@
     return out;
   }
 
-  const api = { MIN_LABEL, ONE_LINE, FONT, clamp, em, forgetWidths, sentence, fitWord, fitName, boardSize, squeeze };
+  const api = { MIN_LABEL, ONE_LINE, OPEN_LINE, FONT, clamp, em, forgetWidths, sentence, fitWord, fitLine, fitName, boardSize, squeeze };
   root.KindredLayout = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
