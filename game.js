@@ -560,7 +560,8 @@
     return `--c:${b.bg};--ci:${b.ink};--cl:${b.line};--cg:${b.glow || 'transparent'}`;
   }
   const label = (fit, cls) => `<span class="${cls}" style="font-size:${fit.size.toFixed(1)}px;letter-spacing:${fit.space}em">${fit.lines.map(esc).join('<br>')}</span>`;
-  const wordFit = (text) => F.fitWord(F.sentence(text), dims.cw - 12, dims.label, leastOneLine());
+  // open: the card is uncovered, so there's room for a long word on two bigger lines.
+  const wordFit = (text, open) => F.fitWord(F.sentence(text), dims.cw - 12, dims.label, open ? F.OPEN_LINE : leastOneLine());
   const leastOneLine = () => (isLarge() ? F.MIN_LABEL + 1 : F.ONE_LINE);
   const picture = (id, cls) => `<span class="${cls} pic"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#pic-${id}"/></svg></span>`;
   const face = (c, fit) => (c.picture ? picture(c.picture, 'w') : label(fit(), 'w'));
@@ -577,10 +578,10 @@
     const tag = down ? 'div' : 'button', aria = picked ? ', picked up' : '';
     if (c.kind === 'cat') {
       const hidden = state.L.cats[c.cat].mystery, name = hidden ? '? ? ?' : F.sentence(c.text), n = state.L.need[c.cat];
-      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.6, dims.label);
+      const fit = strip ? stripFit(c) : F.fitName(name, dims.cw - 14, dims.ch * 0.6, dims.label, F.OPEN_LINE);
       return `<${tag} class="${cls}${hidden ? ' mystery' : ''}" data-id="${id}" style="${at}${bandVars(c.cat, hidden)}" aria-label="Category card: ${esc(hidden ? 'mystery' : name)}, ${n} ${state.L.cats[c.cat].pictures && !hidden ? 'pictures' : 'words'}${aria}"><span class="corner">0/${n}</span><i class="mark"></i><span class="band">${label(fit, 'name')}</span></${tag}>`;
     }
-    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${c.picture ? ', picture' : ''}${aria}">${face(c, () => wordFit(c.text))}<i class="mark"></i></${tag}>`;
+    return `<${tag} class="${cls}" data-id="${id}" style="${at}" aria-label="${esc(F.sentence(c.text))}${c.picture ? ', picture' : ''}${aria}">${face(c, () => wordFit(c.text, top))}<i class="mark"></i></${tag}>`;
   }
 
   function renderDeck() {
@@ -622,7 +623,7 @@
       const cls = ['slot', 'open', !n && 'fresh', hidden && 'mystery', state.revealSlot === i && 'reveal', sel && card(sel.ids[0]).kind === 'word' && 'ready'].filter(Boolean).join(' ');
       const foot = `<span class="pips" aria-hidden="true">${Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="${cls}" data-slot="${i}" style="${bandVars(slot.cat, hidden)};--depth:${Math.min(3, n)}" aria-label="${esc(hidden ? 'Mystery pile' : name)}, ${n} of ${need}${last ? ', last word ' + esc(last) : ''}">`
-        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? face(lastCard, () => F.fitWord(last, sw - 12, dims.label, leastOneLine())) : ''}</span>${foot}</button>`;
+        + `<span class="corner">${n}/${need}</span><i class="mark"></i><span class="band">${label(F.fitName(hidden ? '? ? ?' : name, sw - 12, sh * (n ? 0.4 : 0.6), n ? Math.min(dims.label, dims.cw * 0.22) : dims.label), 'name')}</span><span class="last">${last ? face(lastCard, () => F.fitLine(last, sw - 12, dims.label, sh * 0.27)) : ''}</span>${foot}</button>`;
     }).join('');
   }
 
