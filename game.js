@@ -550,6 +550,7 @@
     if (dims.wide) px.sideW = dims.sideW;
     for (const [k, v] of Object.entries(px)) stage.style.setProperty('--' + k, v.toFixed(2) + 'px');
     stage.classList.toggle('small', dims.cw < 84);
+    stage.classList.toggle('tiny', dims.cw < 50);
     stage.classList.toggle('wide', !!dims.wide); // deck and slots beside the columns, not above them
   }
 
@@ -1186,8 +1187,12 @@
   // to the app instead.
   const cozyGate = () => { const limit = window.Cozy || window.CozyWeb; return !limit || limit.gate(state.level, state.mode, state.tier); };
 
+  // Back from the menu, a keyboard carries on where it was on the table.
+  let lastSpot = '';
+  stage.addEventListener('focusin', (e) => { const { id, slot } = e.target.dataset; lastSpot = id ? `[data-id="${id}"]` : slot ? `[data-slot="${slot}"]` : ''; });
   function closeMenu() {
     if (!cozyGate()) return;
+    const had = menuEl.contains(document.activeElement);
     menuEl.hidden = true;
     $('table').inert = false;
     state.paused = false;
@@ -1197,6 +1202,8 @@
     dealIn();
     const { mode, level } = state;
     if (!store.get('guideSeen', false) && (mode === 'challenge' || mode === 'zen') && level === 1 && !begun(state)) startGuide();
+    // Once menu.js has brought the table back.
+    if (had) setTimeout(() => { if (menuEl.hidden && (document.activeElement === document.body || menuEl.contains(document.activeElement))) ((lastSpot && stage.querySelector(lastSpot)) || $('stock')).focus({ preventScroll: true }); });
   }
   function refreshMain() {
     const { mode } = state, daily = mode === 'daily', today = Kit.dailyDate();
