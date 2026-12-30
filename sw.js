@@ -10,12 +10,12 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v34';
+const VERSION = 'v35';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=34', '/web-limit.js?v=34', '/web-limit.css?v=34', '/badges/app-store.svg', '/badges/google-play.png', '/shared.css?v=34', '/style.css?v=34',
-  '/shared.js?v=34', '/words.js?v=34', '/library.js?v=34', '/pictures.js?v=34', '/picture-art.js?v=34', '/core.js?v=34', '/rewards.js?v=34', '/saves.js?v=34', '/looks.js?v=34',
-  '/art.js?v=34', '/layout.js?v=34', '/fx.js?v=34', '/sound.js?v=34', '/game.js?v=34', '/menu.js?v=34', '/menu.css?v=34', '/more-games.js?v=34', '/more-games.css?v=34', '/pwa.js?v=34',
+  '/', '/index.html', '/move-home.js?v=35', '/web-limit.js?v=35', '/web-limit.css?v=35', '/badges/app-store.svg', '/badges/google-play.png', '/shared.css?v=35', '/style.css?v=35',
+  '/shared.js?v=35', '/words.js?v=35', '/library.js?v=35', '/pictures.js?v=35', '/picture-art.js?v=35', '/core.js?v=35', '/rewards.js?v=35', '/saves.js?v=35', '/looks.js?v=35',
+  '/art.js?v=35', '/layout.js?v=35', '/fx.js?v=35', '/sound.js?v=35', '/game.js?v=35', '/menu.js?v=35', '/menu.css?v=35', '/more-games.js?v=35', '/more-games.css?v=35', '/pwa.js?v=35',
   '/fonts/ManropeVariable.ttf', '/fonts/CabinCondensed-SemiBold.woff2', '/manifest.webmanifest', '/favicon.svg',
   '/assets/classic/back-light.webp', '/assets/classic/back-dark.webp', '/assets/classic/frame-light.webp', '/assets/classic/frame-dark.webp', '/assets/classic/flower-1.webp', '/assets/classic/flower-2.webp', '/assets/classic/flower-3.webp',
   '/assets/cabin/back-light.webp', '/assets/cabin/back-dark.webp', '/assets/cabin/frame-light.webp', '/assets/cabin/frame-dark.webp', '/assets/cabin/boards.webp', '/assets/cabin/leaf-1.webp', '/assets/cabin/leaf-2.webp', '/assets/cabin/leaf-3.webp', '/assets/cabin/maple-shadow.webp',
