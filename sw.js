@@ -10,12 +10,12 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
-  '/', '/index.html', '/move-home.js?v=31', '/shared.css?v=31', '/style.css?v=31',
-  '/shared.js?v=31', '/words.js?v=31', '/library.js?v=31', '/pictures.js?v=31', '/picture-art.js?v=31', '/core.js?v=31', '/rewards.js?v=31', '/saves.js?v=31', '/looks.js?v=31',
-  '/art.js?v=31', '/layout.js?v=31', '/fx.js?v=31', '/sound.js?v=31', '/game.js?v=31', '/menu.js?v=31', '/menu.css?v=31', '/more-games.js?v=31', '/more-games.css?v=31', '/pwa.js?v=31',
+  '/', '/index.html', '/move-home.js?v=32', '/web-limit.js?v=32', '/web-limit.css?v=32', '/badges/app-store.svg', '/badges/google-play.png', '/shared.css?v=32', '/style.css?v=32',
+  '/shared.js?v=32', '/words.js?v=32', '/library.js?v=32', '/pictures.js?v=32', '/picture-art.js?v=32', '/core.js?v=32', '/rewards.js?v=32', '/saves.js?v=32', '/looks.js?v=32',
+  '/art.js?v=32', '/layout.js?v=32', '/fx.js?v=32', '/sound.js?v=32', '/game.js?v=32', '/menu.js?v=32', '/menu.css?v=32', '/more-games.js?v=32', '/more-games.css?v=32', '/pwa.js?v=32',
   '/fonts/ManropeVariable.ttf', '/fonts/CabinCondensed-SemiBold.woff2', '/manifest.webmanifest', '/favicon.svg',
   '/assets/classic/back-light.webp', '/assets/classic/back-dark.webp', '/assets/classic/frame-light.webp', '/assets/classic/frame-dark.webp', '/assets/classic/flower-1.webp', '/assets/classic/flower-2.webp', '/assets/classic/flower-3.webp',
   '/assets/cabin/back-light.webp', '/assets/cabin/back-dark.webp', '/assets/cabin/frame-light.webp', '/assets/cabin/frame-dark.webp', '/assets/cabin/boards.webp', '/assets/cabin/leaf-1.webp', '/assets/cabin/leaf-2.webp', '/assets/cabin/leaf-3.webp', '/assets/cabin/maple-shadow.webp',
@@ -47,6 +47,7 @@ self.addEventListener('fetch', (event) => {
   const sameOrigin = url.origin === self.location.origin;
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (!sameOrigin && !isFont) return;
+  if (sameOrigin && url.pathname === '/app-region.json') return; // where the player is now (web-limit.js): never an old answer
 
   // The page: network first, fall back to the cached copy when offline.
   if (req.mode === 'navigate') {
