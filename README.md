@@ -112,7 +112,7 @@ This changes deals people are part-way through (see Careful, above). To avoid th
 | 4 | `library.js` and all 25 picture groups. Everyday categories come first, the trickiest after level 20 |
 
 ## Lettering
-Card words are Cabin Condensed semibold, kept in `fonts/` so cards never fall back to a wider font. A long word shrinks to stay on one line, down to 11 px, before it breaks onto two. With Large text it breaks sooner and stays bigger.
+Card words are Cabin Condensed semibold, kept in `fonts/` so cards never fall back to a wider font. On an uncovered card, a long word that would be smaller than 13 px breaks onto two bigger lines. On a covered card it stays on one line down to 11 px. With Large text it breaks sooner there too. The last word on a pile stays on one line, unless it's two short words that fit above the count.
 
 ## Picture groups
 `picturePlan` in `core.js` decides which deals get them: every other level from level 3, every other daily deck and every other practice deal. Deals with five or more categories get two groups, so a picture doesn't give its group away. `addPictures` swaps them into a finished deal, so every card keeps its place, the solution still works and par is the same. Saves remember whether their deal had pictures (`deal` 3), so a level begun before pictures keeps its words.

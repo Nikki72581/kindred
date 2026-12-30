@@ -10,7 +10,7 @@
  * Raise that number (here and in index.html) whenever those files change, so
  * a new page can never run with an old cached script.
  */
-const VERSION = 'v32';
+const VERSION = 'v33';
 const CACHE = `kindred-${VERSION}`;
 const CORE = [
   '/', '/index.html', '/move-home.js?v=32', '/web-limit.js?v=32', '/web-limit.css?v=32', '/badges/app-store.svg', '/badges/google-play.png', '/shared.css?v=32', '/style.css?v=32',

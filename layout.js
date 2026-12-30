@@ -2,7 +2,8 @@
  *
  * Every card is the same size, on a grid five across, and stays that size for the
  * whole level. A long word shrinks to stay on one line, and only breaks onto a
- * second (see KINDRED_BREAKS) if it would get smaller than ONE_LINE.
+ * second (see KINDRED_BREAKS) if it would get smaller than ONE_LINE, or than
+ * OPEN_LINE on an uncovered card, where there is room for two.
  */
 (function (root) {
   'use strict';
