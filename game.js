@@ -379,8 +379,8 @@
     state.peeking = true;
     state.sel = null;
     sfx('peek'); buzz('hint');
-    const next = state.s.stock.slice().reverse().map((id) => (card(id).kind === 'cat' && state.L.cats[card(id).cat].mystery ? '? ? ?' : card(id).text));
-    $('peekLine').textContent = next.length ? 'NEXT IN DECK · ' + next.join(' · ') : 'THE DECK IS EMPTY';
+    const next = state.s.stock.slice().reverse().map((id) => (card(id).kind === 'cat' && state.L.cats[card(id).cat].mystery ? '? ? ?' : F.sentence(card(id).text)));
+    $('peekLine').textContent = next.length ? 'Next in deck\u00a0· ' + next.map((t) => t.replace(/ /g, '\u00a0')).join('\u00a0· ') : 'The deck is empty';
     $('peekLine').hidden = false;
     render(capture());
     setHint('TAP ANYWHERE TO CLOSE');
